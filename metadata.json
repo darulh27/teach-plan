@@ -1,0 +1,6 @@
+{
+  "name": "My Teaching Schedule",
+  "description": "Aplikasi web untuk mengelola jadwal mengajar les privat mingguan dengan deteksi bentrok otomatis dan tampilan weekly planner 16:9.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
