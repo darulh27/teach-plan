@@ -5,6 +5,7 @@ import {
   buildInstitutionColorMap,
   computeWeeklyStats,
   formatDurationLabel,
+  formatRupiah,
   getActiveSessions,
   normalizeInstitutionKey,
   sortSessionsChronologically,
@@ -128,9 +129,9 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* Single-elevation 4-column KPI strip with hairline dividers */}
-        <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-slate-200">
-          <div className="border-b border-r border-slate-200 p-4 sm:border-b-0 sm:border-r-0 sm:px-6 sm:py-5">
+        {/* Single-elevation 5-column KPI strip with hairline dividers */}
+        <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-white lg:grid-cols-5 lg:divide-x lg:divide-slate-200">
+          <div className="border-b border-r border-slate-200 p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-5">
             <p className="text-xs font-medium text-slate-500">Total Sesi / Minggu</p>
             <p
               data-testid="stat-total-sessions"
@@ -146,7 +147,7 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="border-b border-slate-200 p-4 sm:border-b-0 sm:px-6 sm:py-5">
+          <div className="border-b border-slate-200 p-4 lg:border-b-0 lg:px-5 lg:py-5">
             <p className="text-xs font-medium text-slate-500">Total Jam Mengajar</p>
             <p
               data-testid="stat-total-hours"
@@ -159,7 +160,7 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="border-r border-slate-200 p-4 sm:border-r-0 sm:px-6 sm:py-5">
+          <div className="border-b border-r border-slate-200 p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-5">
             <p className="text-xs font-medium text-slate-500">Siswa Aktif</p>
             <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-slate-900">
               {stats.uniqueStudents}
@@ -167,12 +168,23 @@ export function DashboardView({
             <p className="mt-0.5 text-xs text-slate-500">siswa les privat</p>
           </div>
 
-          <div className="p-4 sm:px-6 sm:py-5">
+          <div className="border-b border-slate-200 p-4 lg:border-b-0 lg:px-5 lg:py-5">
             <p className="text-xs font-medium text-slate-500">Lembaga / Tempat</p>
             <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-slate-900">
               {stats.uniqueInstitutions}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">kode warna berbeda</p>
+          </div>
+
+          <div className="col-span-2 p-4 lg:col-span-1 lg:px-5 lg:py-5">
+            <p className="text-xs font-medium text-slate-500">Pendapatan / Minggu</p>
+            <p
+              data-testid="stat-weekly-revenue"
+              className="mt-1.5 font-display text-xl font-bold tabular-nums text-blue-950 xl:text-2xl"
+            >
+              {formatRupiah(stats.totalWeeklyRevenue)}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">estimasi dari sesi aktif</p>
           </div>
         </div>
       </section>
@@ -203,7 +215,7 @@ export function DashboardView({
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
                 <th className="px-4 py-3">Hari</th>
@@ -211,6 +223,7 @@ export function DashboardView({
                 <th className="px-4 py-3">Nama Siswa</th>
                 <th className="px-4 py-3">Nama Lembaga</th>
                 <th className="px-4 py-3 text-right">Durasi</th>
+                <th className="px-4 py-3 text-right">Harga</th>
                 <th className="px-4 py-3">Catatan</th>
               </tr>
             </thead>
@@ -249,7 +262,10 @@ export function DashboardView({
                     <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
                       {formatDurationLabel(session.durationMinutes)}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 max-w-[240px] truncate">
+                    <td className="px-4 py-3 text-right font-mono text-xs font-medium tabular-nums text-slate-800 whitespace-nowrap">
+                      {session.price !== undefined ? formatRupiah(session.price) : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-500 max-w-[220px] truncate">
                       {session.notes ?? '—'}
                     </td>
                   </tr>

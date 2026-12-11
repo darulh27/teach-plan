@@ -22,6 +22,7 @@ export interface TeachingSession {
   startTime: string; // HH:MM
   endTime: string; // HH:MM
   durationMinutes: number;
+  price?: number;
   notes?: string;
   isActive: boolean;
   createdAt: number;
@@ -33,6 +34,7 @@ export interface SessionDraftInput {
   day: DayOfWeek;
   startTime: string;
   endTime: string;
+  price?: number;
   notes?: string;
 }
 
@@ -44,7 +46,9 @@ export interface ConflictCheckResult {
 
 export interface ValidationResult {
   valid: boolean;
-  errors: Partial<Record<'studentName' | 'institutionName' | 'day' | 'startTime' | 'endTime' | 'general', string>>;
+  errors: Partial<
+    Record<'studentName' | 'institutionName' | 'day' | 'startTime' | 'endTime' | 'price' | 'general', string>
+  >;
 }
 
 export interface WeeklyStats {
@@ -54,6 +58,7 @@ export interface WeeklyStats {
   uniqueStudents: number;
   uniqueInstitutions: number;
   inactiveSessions: number;
+  totalWeeklyRevenue: number;
 }
 
 export interface InstitutionTheme {

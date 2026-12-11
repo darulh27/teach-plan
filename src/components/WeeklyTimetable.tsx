@@ -6,6 +6,7 @@ import {
   computeTimetableHourRange,
   computeWeeklyStats,
   formatDurationLabel,
+  formatRupiah,
   normalizeInstitutionKey,
   timeToMinutes,
 } from '../utils/scheduleLogic';
@@ -415,6 +416,12 @@ export function WeeklyTimetable({
                 <dt className="text-slate-500">Waktu</dt>
                 <dd className="font-mono tabular-nums text-slate-900">
                   {selectedSession.startTime} – {selectedSession.endTime}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Harga per Sesi</dt>
+                <dd className="font-mono font-medium tabular-nums text-slate-900">
+                  {selectedSession.price !== undefined ? formatRupiah(selectedSession.price) : '—'}
                 </dd>
               </div>
               {selectedSession.notes && (

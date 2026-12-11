@@ -28,11 +28,19 @@ export function loadSavedSessions(): TeachingSession[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidSessionRecord).map((item) => ({
-      ...item,
-      isActive: typeof (item as { isActive?: unknown }).isActive === 'boolean' ? item.isActive : true,
-      durationMinutes: calculateDurationMinutes(item.startTime, item.endTime),
-    }));
+    return parsed.filter(isValidSessionRecord).map((item) => {
+      const rawPrice = (item as { price?: unknown }).price;
+      const validPrice =
+        typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice >= 0
+          ? Math.round(rawPrice)
+          : undefined;
+      return {
+        ...item,
+        price: validPrice,
+        isActive: typeof (item as { isActive?: unknown }).isActive === 'boolean' ? item.isActive : true,
+        durationMinutes: calculateDurationMinutes(item.startTime, item.endTime),
+      };
+    });
   } catch {
     return [];
   }

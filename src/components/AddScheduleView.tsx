@@ -22,7 +22,9 @@ import {
   detectDurationPreset,
   findScheduleConflict,
   formatDurationLabel,
+  formatRupiah,
   normalizeInstitutionKey,
+  parsePriceInput,
   sortSessionsChronologically,
   validateSessionInput,
 } from '../utils/scheduleLogic';
@@ -49,6 +51,7 @@ export function AddScheduleView({
   const [day, setDay] = useState<DayOfWeek>('Senin');
   const [startTime, setStartTime] = useState('15:00');
   const [endTime, setEndTime] = useState('16:30');
+  const [priceInput, setPriceInput] = useState('');
   const [notes, setNotes] = useState('');
 
   const [validationErrors, setValidationErrors] = useState<ValidationResult['errors']>({});
@@ -86,6 +89,12 @@ export function AddScheduleView({
     () => calculateDurationMinutes(startTime, endTime),
     [startTime, endTime],
   );
+
+  const parsedPricePreview = useMemo(() => {
+    const trimmed = priceInput.trim();
+    if (!trimmed) return undefined;
+    return parsePriceInput(trimmed);
+  }, [priceInput]);
 
   const handleSelectDuration = (preset: DurationPreset) => {
     setDurationPreset(preset);
@@ -148,12 +157,17 @@ export function AddScheduleView({
     setSuccessMessage(null);
     setConflictAlert(null);
 
+    const trimmedPrice = priceInput.trim();
+    const parsedPrice =
+      trimmedPrice === '' ? undefined : (parsePriceInput(trimmedPrice) ?? NaN);
+
     const draftInput = {
       studentName,
       institutionName,
       day,
       startTime,
       endTime,
+      price: parsedPrice,
       notes,
     };
 
@@ -195,8 +209,9 @@ export function AddScheduleView({
       `Jadwal berhasil ditambahkan ke daftar sementara (${newSession.studentName} · ${newSession.day} ${newSession.startTime}–${newSession.endTime}).`,
     );
 
-    // Clear student and notes for fast next entry
+    // Clear student, price, and notes for fast next entry
     setStudentName('');
+    setPriceInput('');
     setNotes('');
   };
 
@@ -468,6 +483,50 @@ export function AddScheduleView({
               </div>
             </div>
 
+            {/* Harga per Sesi (Opsional) */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="session-price" className="block text-xs font-semibold text-slate-700">
+                  Harga per Sesi <span className="font-normal text-slate-400">(opsional)</span>
+                </label>
+                {parsedPricePreview !== undefined && parsedPricePreview >= 0 && (
+                  <span
+                    data-testid="price-preview"
+                    className="font-mono text-xs font-medium tabular-nums text-blue-900"
+                  >
+                    {formatRupiah(parsedPricePreview)}
+                  </span>
+                )}
+              </div>
+              <div className="relative mt-1.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-medium text-slate-400"
+                >
+                  Rp
+                </span>
+                <input
+                  id="session-price"
+                  type="text"
+                  inputMode="numeric"
+                  value={priceInput}
+                  onChange={(e) => {
+                    setPriceInput(e.target.value);
+                    setValidationErrors((prev) => ({ ...prev, price: undefined }));
+                  }}
+                  placeholder="Contoh: 150000"
+                  className={`w-full rounded-lg border py-2.5 pl-10 pr-3.5 font-mono text-sm tabular-nums text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                    validationErrors.price
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-slate-300 focus:border-blue-700'
+                  }`}
+                />
+              </div>
+              {validationErrors.price && (
+                <p className="mt-1 text-xs text-red-600">{validationErrors.price}</p>
+              )}
+            </div>
+
             {/* Catatan (Opsional) */}
             <div>
               <label htmlFor="session-notes" className="block text-xs font-semibold text-slate-700">
@@ -541,12 +600,17 @@ export function AddScheduleView({
                         </p>
                       </div>
                       <p className="text-xs text-slate-600">{item.institutionName}</p>
-                      <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-slate-500">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
+                      <p className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs tabular-nums text-slate-500">
+                        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>
                           {item.day}, {item.startTime}–{item.endTime} ·{' '}
                           {formatDurationLabel(item.durationMinutes)}
                         </span>
+                        {item.price !== undefined && (
+                          <span className="font-semibold text-slate-800">
+                            · {formatRupiah(item.price)}
+                          </span>
+                        )}
                       </p>
                       {item.notes && (
                         <p className="text-xs text-slate-500 line-clamp-2">{item.notes}</p>

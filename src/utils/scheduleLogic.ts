@@ -152,6 +152,17 @@ export function formatDurationLabel(durationMinutes: number): string {
   return `${hours} jam ${mins} mnt`;
 }
 
+export function formatRupiah(amount: number): string {
+  return `Rp ${Math.round(amount).toLocaleString('id-ID')}`;
+}
+
+export function parsePriceInput(raw: string): number | undefined {
+  const cleaned = raw.replace(/[^\d-]/g, '').trim();
+  if (!cleaned) return undefined;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 export function validateSessionInput(input: SessionDraftInput): ValidationResult {
   const errors: ValidationResult['errors'] = {};
 
@@ -182,6 +193,12 @@ export function validateSessionInput(input: SessionDraftInput): ValidationResult
       errors.endTime = 'Jam selesai harus lebih besar dari jam mulai.';
     } else if (endMins - startMins < 15) {
       errors.endTime = 'Durasi sesi minimal 15 menit.';
+    }
+  }
+
+  if (input.price !== undefined) {
+    if (!Number.isFinite(input.price) || input.price < 0) {
+      errors.price = 'Harga tidak boleh bernilai negatif.';
     }
   }
 
@@ -290,6 +307,11 @@ export function computeWeeklyStats(sessions: TeachingSession[]): WeeklyStats {
     activeSessions.map((s) => s.institutionName.trim().toLowerCase()).filter(Boolean),
   );
 
+  const totalWeeklyRevenue = activeSessions.reduce(
+    (sum, s) => sum + (typeof s.price === 'number' && Number.isFinite(s.price) && s.price > 0 ? s.price : 0),
+    0,
+  );
+
   return {
     totalSessions,
     totalMinutes,
@@ -297,6 +319,7 @@ export function computeWeeklyStats(sessions: TeachingSession[]): WeeklyStats {
     uniqueStudents: studentSet.size,
     uniqueInstitutions: institutionSet.size,
     inactiveSessions,
+    totalWeeklyRevenue,
   };
 }
 
@@ -389,6 +412,10 @@ export function createSessionFromDraft(
   isActive = true,
 ): TeachingSession {
   const durationMinutes = calculateDurationMinutes(input.startTime, input.endTime);
+  const normalizedPrice =
+    typeof input.price === 'number' && Number.isFinite(input.price) && input.price >= 0
+      ? Math.round(input.price)
+      : undefined;
   return {
     id: id ?? `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     studentName: input.studentName.trim(),
@@ -397,6 +424,7 @@ export function createSessionFromDraft(
     startTime: input.startTime,
     endTime: input.endTime,
     durationMinutes,
+    price: normalizedPrice,
     notes: input.notes?.trim() ? input.notes.trim() : undefined,
     isActive,
     createdAt: Date.now(),

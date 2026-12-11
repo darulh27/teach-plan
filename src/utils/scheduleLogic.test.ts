@@ -10,7 +10,9 @@ import {
   doTimeRangesOverlap,
   findScheduleConflict,
   formatDurationLabel,
+  formatRupiah,
   minutesToTime,
+  parsePriceInput,
   sortSessionsChronologically,
   timeToMinutes,
   validateSessionInput,
@@ -28,6 +30,7 @@ function makeSession(overrides: Partial<TeachingSession> = {}): TeachingSession 
     startTime,
     endTime,
     durationMinutes: overrides.durationMinutes ?? calculateDurationMinutes(startTime, endTime),
+    price: overrides.price,
     notes: overrides.notes,
     isActive: overrides.isActive ?? true,
     createdAt: overrides.createdAt ?? 1000,
@@ -146,12 +149,12 @@ test('findScheduleConflict returns exact message and conflicting session', () =>
   assert.equal(withInactive.hasConflict, false);
 });
 
-test('computeWeeklyStats aggregates active sessions and tracks inactive count', () => {
+test('computeWeeklyStats aggregates active sessions, revenue, and tracks inactive count', () => {
   const sessions = [
-    makeSession({ id: '1', studentName: 'Raka', institutionName: 'Bintang Pelajar', startTime: '15:00', endTime: '16:30', isActive: true }),
-    makeSession({ id: '2', studentName: 'Dina', institutionName: 'Kumon', day: 'Rabu', startTime: '10:00', endTime: '12:00', isActive: true }),
+    makeSession({ id: '1', studentName: 'Raka', institutionName: 'Bintang Pelajar', startTime: '15:00', endTime: '16:30', price: 150000, isActive: true }),
+    makeSession({ id: '2', studentName: 'Dina', institutionName: 'Kumon', day: 'Rabu', startTime: '10:00', endTime: '12:00', price: 200000, isActive: true }),
     makeSession({ id: '3', studentName: 'Raka', institutionName: 'bintang pelajar', day: 'Jumat', startTime: '13:00', endTime: '14:00', isActive: true }),
-    makeSession({ id: '4', studentName: 'Tono', institutionName: 'Ruangguru', day: 'Sabtu', startTime: '09:00', endTime: '11:00', isActive: false }),
+    makeSession({ id: '4', studentName: 'Tono', institutionName: 'Ruangguru', day: 'Sabtu', startTime: '09:00', endTime: '11:00', price: 175000, isActive: false }),
   ];
 
   const stats = computeWeeklyStats(sessions);
@@ -161,6 +164,34 @@ test('computeWeeklyStats aggregates active sessions and tracks inactive count', 
   assert.equal(stats.uniqueStudents, 2);
   assert.equal(stats.uniqueInstitutions, 2);
   assert.equal(stats.inactiveSessions, 1);
+  assert.equal(stats.totalWeeklyRevenue, 350000);
+});
+
+test('price parsing, formatting, and validation handle valid and negative amounts', () => {
+  assert.equal(parsePriceInput('150.000'), 150000);
+  assert.equal(parsePriceInput(''), undefined);
+  assert.equal(formatRupiah(150000), 'Rp 150.000');
+
+  const negativeValidation = validateSessionInput({
+    studentName: 'Budi',
+    institutionName: 'Kumon',
+    day: 'Senin',
+    startTime: '14:00',
+    endTime: '15:00',
+    price: -5000,
+  });
+  assert.equal(negativeValidation.valid, false);
+  assert.ok(negativeValidation.errors.price);
+
+  const createdWithPrice = createSessionFromDraft({
+    studentName: 'Budi',
+    institutionName: 'Kumon',
+    day: 'Senin',
+    startTime: '14:00',
+    endTime: '15:00',
+    price: 125000,
+  });
+  assert.equal(createdWithPrice.price, 125000);
 });
 
 test('institution color map assigns distinct colors consistently', () => {

@@ -25,7 +25,9 @@ import {
   detectDurationPreset,
   findScheduleConflict,
   formatDurationLabel,
+  formatRupiah,
   normalizeInstitutionKey,
+  parsePriceInput,
   sortSessionsChronologically,
   validateSessionInput,
 } from '../utils/scheduleLogic';
@@ -66,6 +68,7 @@ export function ManageScheduleView({
   const [editStartTime, setEditStartTime] = useState('15:00');
   const [editEndTime, setEditEndTime] = useState('16:30');
   const [editDurationPreset, setEditDurationPreset] = useState<DurationPreset>('90');
+  const [editPriceInput, setEditPriceInput] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editIsActive, setEditIsActive] = useState(true);
   const [editErrors, setEditErrors] = useState<ValidationResult['errors']>({});
@@ -87,6 +90,7 @@ export function ManageScheduleView({
     setEditStartTime(session.startTime);
     setEditEndTime(session.endTime);
     setEditDurationPreset(detectDurationPreset(session.durationMinutes));
+    setEditPriceInput(session.price !== undefined ? String(session.price) : '');
     setEditNotes(session.notes ?? '');
     setEditIsActive(session.isActive);
     setEditErrors({});
@@ -169,12 +173,17 @@ export function ManageScheduleView({
     e.preventDefault();
     if (!editingSession) return;
 
+    const trimmedEditPrice = editPriceInput.trim();
+    const parsedEditPrice =
+      trimmedEditPrice === '' ? undefined : (parsePriceInput(trimmedEditPrice) ?? NaN);
+
     const draft = {
       studentName: editStudentName,
       institutionName: editInstitutionName,
       day: editDay,
       startTime: editStartTime,
       endTime: editEndTime,
+      price: parsedEditPrice,
       notes: editNotes,
     };
 
@@ -206,6 +215,10 @@ export function ManageScheduleView({
       startTime: editStartTime,
       endTime: editEndTime,
       durationMinutes: calculateDurationMinutes(editStartTime, editEndTime),
+      price:
+        typeof parsedEditPrice === 'number' && Number.isFinite(parsedEditPrice) && parsedEditPrice >= 0
+          ? Math.round(parsedEditPrice)
+          : undefined,
       notes: editNotes.trim() ? editNotes.trim() : undefined,
       isActive: editIsActive,
     };
@@ -409,7 +422,7 @@ export function ManageScheduleView({
                 Tidak ada jadwal yang cocok dengan filter pencarian.
               </div>
             ) : (
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[880px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                     <th className="px-4 py-3">Status</th>
@@ -417,6 +430,7 @@ export function ManageScheduleView({
                     <th className="px-4 py-3">Waktu</th>
                     <th className="px-4 py-3">Nama Siswa</th>
                     <th className="px-4 py-3">Nama Lembaga</th>
+                    <th className="px-4 py-3 text-right">Harga</th>
                     <th className="px-4 py-3">Catatan</th>
                     <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
@@ -510,7 +524,14 @@ export function ManageScheduleView({
                             <span>{session.institutionName}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-slate-500 max-w-[200px] truncate">
+                        <td
+                          className={`px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums whitespace-nowrap ${
+                            isInactive ? 'text-slate-400' : 'text-slate-800'
+                          }`}
+                        >
+                          {session.price !== undefined ? formatRupiah(session.price) : '—'}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-500 max-w-[180px] truncate">
                           {session.notes ?? '—'}
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -737,6 +758,49 @@ export function ManageScheduleView({
                     <p className="mt-1 text-xs text-red-600">{editErrors.endTime}</p>
                   )}
                 </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="edit-price" className="block text-xs font-semibold text-slate-700">
+                    Harga per Sesi (opsional)
+                  </label>
+                  {(() => {
+                    const preview = editPriceInput.trim() ? parsePriceInput(editPriceInput) : undefined;
+                    return preview !== undefined && preview >= 0 ? (
+                      <span className="font-mono text-xs font-medium tabular-nums text-blue-900">
+                        {formatRupiah(preview)}
+                      </span>
+                    ) : null;
+                  })()}
+                </div>
+                <div className="relative mt-1">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-medium text-slate-400"
+                  >
+                    Rp
+                  </span>
+                  <input
+                    id="edit-price"
+                    type="text"
+                    inputMode="numeric"
+                    value={editPriceInput}
+                    onChange={(e) => {
+                      setEditPriceInput(e.target.value);
+                      setEditErrors((prev) => ({ ...prev, price: undefined }));
+                    }}
+                    placeholder="Contoh: 150000"
+                    className={`w-full rounded-lg border py-2 pl-9 pr-3 font-mono text-sm tabular-nums text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none ${
+                      editErrors.price
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-blue-700'
+                    }`}
+                  />
+                </div>
+                {editErrors.price && (
+                  <p className="mt-1 text-xs text-red-600">{editErrors.price}</p>
+                )}
               </div>
 
               <div>
