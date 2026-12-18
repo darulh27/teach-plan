@@ -390,7 +390,7 @@ export function CalendarDashboardView({
           </div>
 
           <div className="col-span-2 p-4 lg:col-span-1 lg:px-5 lg:py-4">
-            <p className="text-xs font-medium text-[#625C58]">Est. Pendapatan Bulanan</p>
+            <p className="text-xs font-medium text-[#625C58]">Total Pendapatan</p>
             <p
               data-testid="stat-month-income"
               className="mt-1 text-xl font-bold tabular-nums text-[#8F2945] xl:text-2xl"
