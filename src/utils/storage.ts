@@ -66,6 +66,35 @@ function normalizeCalendarSession(item: CalendarSession): CalendarSession {
     ? item.daysOfWeek.filter((d) => (DAYS_OF_WEEK as readonly string[]).includes(d))
     : [];
 
+  const validExcluded = Array.isArray(item.excludedDates)
+    ? item.excludedDates.filter((d) => typeof d === 'string' && isValidDateString(d))
+    : undefined;
+
+  const validExtraDates = Array.isArray(item.extraDates)
+    ? item.extraDates
+        .filter(
+          (e) =>
+            e &&
+            typeof e === 'object' &&
+            typeof e.date === 'string' &&
+            isValidDateString(e.date) &&
+            typeof e.startTime === 'string' &&
+            isValidTimeString(e.startTime) &&
+            typeof e.endTime === 'string' &&
+            isValidTimeString(e.endTime) &&
+            calculateDurationMinutes(e.startTime, e.endTime) > 0,
+        )
+        .map((e) => ({
+          ...e,
+          durationMinutes:
+            typeof e.durationMinutes === 'number' && e.durationMinutes > 0
+              ? e.durationMinutes
+              : calculateDurationMinutes(e.startTime, e.endTime),
+          kind: e.kind === 'moved' ? ('moved' as const) : ('extra' as const),
+          cancelled: Boolean(e.cancelled),
+        }))
+    : undefined;
+
   return {
     ...item,
     daysOfWeek: validDays.length > 0 ? validDays : ['Senin'],
@@ -74,6 +103,8 @@ function normalizeCalendarSession(item: CalendarSession): CalendarSession {
         ? Math.max(1, Math.min(12, Math.round(item.intervalWeeks)))
         : 1,
     endDate: item.endDate && isValidDateString(item.endDate) ? item.endDate : undefined,
+    excludedDates: validExcluded && validExcluded.length > 0 ? validExcluded : undefined,
+    extraDates: validExtraDates && validExtraDates.length > 0 ? validExtraDates : undefined,
     price: validPrice,
     isActive: typeof item.isActive === 'boolean' ? item.isActive : true,
     isCancelled: Boolean(item.isCancelled),

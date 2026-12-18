@@ -5,13 +5,12 @@ import {
   Calendar,
   CheckCircle2,
   Repeat,
-  Sparkles,
 } from 'lucide-react';
 import {
   CalendarSession,
   ConflictCheckResult,
   DAYS_OF_WEEK,
-  DAY_SHORT_EN,
+  DAY_SHORT_ID,
   DayOfWeek,
   DurationPreset,
   InstitutionProfile,
@@ -97,7 +96,7 @@ export function AddSessionView({
   }, [priceInput]);
 
   const previewColors = useMemo(
-    () => resolveInstitutionColors(institutionName || 'Private Tutoring', institutions),
+    () => resolveInstitutionColors(institutionName || 'Les Privat', institutions),
     [institutionName, institutions],
   );
 
@@ -219,17 +218,16 @@ export function AddSessionView({
     onSaveSession(candidateSession);
     setLastSavedSession(candidateSession);
 
-    // Clear student, fee, and notes for smooth rapid entry
     setStudentName('');
     setPriceInput('');
     setNotes('');
   };
 
   const durationOptions: Array<{ value: DurationPreset; label: string }> = [
-    { value: '60', label: '1 hr' },
-    { value: '90', label: '1.5 hrs' },
-    { value: '120', label: '2 hrs' },
-    { value: 'custom', label: 'Custom' },
+    { value: '60', label: '1 jam' },
+    { value: '90', label: '1,5 jam' },
+    { value: '120', label: '2 jam' },
+    { value: 'custom', label: 'Kustom' },
   ];
 
   return (
@@ -237,17 +235,15 @@ export function AddSessionView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <span className="font-accent text-base italic text-[#923D52]">
-              Create a new calendar entry
-            </span>
+            <span className="text-sm font-medium text-[#8F2945]">Buat entri kalender baru</span>
             <BotanicalSprig className="hidden h-5 w-12 sm:block" />
           </div>
-          <h1 className="mt-0.5 font-display text-3xl tracking-tight text-[#45363A] sm:text-4xl text-balance">
-            Add Teaching Session
+          <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl text-balance">
+            Tambah Sesi Mengajar
           </h1>
-          <p className="mt-1 text-sm text-[#897A76]">
-            Schedule a single one-time workshop or a recurring weekly lesson with automatic
-            conflict detection.
+          <p className="mt-1 text-sm text-[#625C58]">
+            Jadwalkan kelas satu kali atau les privat rutin mingguan dengan deteksi jadwal bentrok
+            otomatis.
           </p>
         </div>
       </div>
@@ -255,8 +251,8 @@ export function AddSessionView({
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-start">
         {/* Main Form */}
         <section
-          aria-label="Add session form"
-          className="rounded-2xl border border-[#E6D9C8] bg-white p-5 shadow-xs sm:p-7 lg:col-span-8"
+          aria-label="Formulir tambah sesi"
+          className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-5 shadow-xs sm:p-7 lg:col-span-8"
         >
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             {/* Conflict Warning Banner */}
@@ -264,29 +260,25 @@ export function AddSessionView({
               <div
                 role="alert"
                 data-testid="conflict-alert"
-                className="rounded-xl border border-[#D99AA5] bg-[#F0D9D7]/70 p-4 text-[#45363A]"
+                className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-4 text-[#292626]"
               >
                 <div className="flex items-start gap-3">
                   <AlertTriangle
-                    className="mt-0.5 h-5 w-5 text-[#923D52] shrink-0"
+                    className="mt-0.5 h-5 w-5 text-[#8F2945] shrink-0"
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1 space-y-2">
-                    <p className="font-display text-base text-[#923D52]">
-                      {conflictAlert.title}
-                    </p>
-                    <p className="text-sm font-semibold text-[#45363A]">
-                      {conflictAlert.message}
-                    </p>
-                    <div className="rounded-lg border border-[#E3C0BD] bg-white px-3.5 py-2 text-xs text-[#45363A]">
-                      <span className="font-bold text-[#923D52]">Conflicting Institution:</span>{' '}
+                    <p className="text-base font-bold text-[#8F2945]">{conflictAlert.title}</p>
+                    <p className="text-sm font-semibold text-[#292626]">{conflictAlert.message}</p>
+                    <div className="rounded-lg border border-[#C65D78]/60 bg-white px-3.5 py-2 text-xs text-[#292626]">
+                      <span className="font-bold text-[#8F2945]">Lembaga Bentrok:</span>{' '}
                       {conflictAlert.conflictingOccurrence.institutionName} ·{' '}
                       {conflictAlert.conflictingOccurrence.sessionType === 'recurring'
-                        ? 'Recurring Series'
-                        : 'One-Time Session'}
+                        ? 'Seri Rutin'
+                        : 'Sesi Sekali'}
                     </div>
-                    <p className="text-xs text-[#897A76]">
-                      Adjust the date, weekday, or time range before saving this session.
+                    <p className="text-xs text-[#625C58]">
+                      Sesuaikan tanggal, hari, atau rentang jam sebelum menyimpan sesi ini.
                     </p>
                   </div>
                 </div>
@@ -298,38 +290,38 @@ export function AddSessionView({
               <div
                 role="status"
                 data-testid="add-success-alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A8B59A] bg-[#E3E9D9]/80 px-4 py-3 text-sm text-[#405C48]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#315C46] bg-[#E0ECE5] px-4 py-3 text-sm text-[#1F4230]"
               >
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <div>
                     <p className="font-bold">
-                      Session saved! {lastSavedSession.studentName} ({lastSavedSession.startTime}–
+                      Sesi tersimpan! {lastSavedSession.studentName} ({lastSavedSession.startTime}–
                       {lastSavedSession.endTime})
                     </p>
-                    <p className="text-xs opacity-90">
+                    <p className="text-xs font-medium">
                       {lastSavedSession.sessionType === 'one-time'
-                        ? `One-Time Session on ${formatDisplayDate(lastSavedSession.date)}`
-                        : `Recurring schedule starting ${formatDisplayDate(lastSavedSession.date)}`}
+                        ? `Sesi Sekali pada ${formatDisplayDate(lastSavedSession.date)}`
+                        : `Jadwal rutin mulai ${formatDisplayDate(lastSavedSession.date)}`}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onGoToCalendar(lastSavedSession.date)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#405C48] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#334b3a]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#315C46] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#264836]"
                 >
-                  <span>View on Calendar</span>
+                  <span>Lihat di Kalender</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             )}
 
-            {/* 1. Student Name & 2. Institution Name */}
+            {/* Student Name & Institution Name */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="student-name" className="block text-xs font-bold text-[#45363A]">
-                  Student Name <span className="text-[#923D52]">*</span>
+                <label htmlFor="student-name" className="block text-xs font-medium text-[#292626]">
+                  Nama Siswa <span className="text-[#8F2945]">*</span>
                 </label>
                 <input
                   id="student-name"
@@ -339,23 +331,26 @@ export function AddSessionView({
                     setStudentName(e.target.value);
                     setValidationErrors((prev) => ({ ...prev, studentName: undefined }));
                   }}
-                  placeholder="e.g. Raka Pratama"
-                  className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#45363A] placeholder:text-[#897A76]/60 focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                  placeholder="cth. Raka Pratama"
+                  className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#292626] placeholder:text-[#625C58]/70 focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                     validationErrors.studentName
-                      ? 'border-[#923D52]'
-                      : 'border-[#DDD0BE] focus:border-[#923D52]'
+                      ? 'border-[#8F2945]'
+                      : 'border-[#C8BBAA] focus:border-[#8F2945]'
                   }`}
                 />
                 {validationErrors.studentName && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">
                     {validationErrors.studentName}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="institution-name" className="block text-xs font-bold text-[#45363A]">
-                  Institution Name <span className="text-[#923D52]">*</span>
+                <label
+                  htmlFor="institution-name"
+                  className="block text-xs font-medium text-[#292626]"
+                >
+                  Nama Lembaga <span className="text-[#8F2945]">*</span>
                 </label>
                 <input
                   id="institution-name"
@@ -366,11 +361,11 @@ export function AddSessionView({
                     setInstitutionName(e.target.value);
                     setValidationErrors((prev) => ({ ...prev, institutionName: undefined }));
                   }}
-                  placeholder="e.g. Bintang Pelajar or Private Tutoring"
-                  className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#45363A] placeholder:text-[#897A76]/60 focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                  placeholder="cth. Bintang Pelajar atau Les Privat"
+                  className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#292626] placeholder:text-[#625C58]/70 focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                     validationErrors.institutionName
-                      ? 'border-[#923D52]'
-                      : 'border-[#DDD0BE] focus:border-[#923D52]'
+                      ? 'border-[#8F2945]'
+                      : 'border-[#C8BBAA] focus:border-[#8F2945]'
                   }`}
                 />
                 <datalist id="institution-suggestions">
@@ -379,19 +374,19 @@ export function AddSessionView({
                   ))}
                 </datalist>
                 {validationErrors.institutionName && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">
                     {validationErrors.institutionName}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* 7. Session Type: One-Time vs Recurring */}
+            {/* Session Type: One-Time vs Recurring */}
             <div>
-              <span className="block text-xs font-bold text-[#45363A]">Session Type</span>
+              <span className="block text-xs font-medium text-[#292626]">Jenis Sesi</span>
               <div
                 role="group"
-                aria-label="Choose session type"
+                aria-label="Pilih jenis sesi"
                 className="mt-1.5 grid grid-cols-1 gap-3 sm:grid-cols-2"
               >
                 <button
@@ -403,20 +398,20 @@ export function AddSessionView({
                   }}
                   className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                     sessionType === 'one-time'
-                      ? 'border-[#923D52] bg-[#F0D9D7]/45 text-[#45363A]'
-                      : 'border-[#DDD0BE] bg-[#FAF8F6] text-[#897A76] hover:border-[#923D52]/40'
+                      ? 'border-[#8F2945] bg-[#F7E2E7] text-[#292626]'
+                      : 'border-[#C8BBAA] bg-[#F4EFE6]/60 text-[#625C58] hover:border-[#8F2945]'
                   }`}
                 >
                   <Calendar
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      sessionType === 'one-time' ? 'text-[#923D52]' : 'text-[#897A76]'
+                      sessionType === 'one-time' ? 'text-[#8F2945]' : 'text-[#625C58]'
                     }`}
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="text-sm font-bold text-[#45363A]">One-Time Session</p>
-                    <p className="mt-0.5 text-xs text-[#897A76]">
-                      Occurs only on the specific date selected.
+                    <p className="text-sm font-semibold text-[#292626]">Sesi Sekali</p>
+                    <p className="mt-0.5 text-xs text-[#625C58]">
+                      Hanya berlangsung pada tanggal yang dipilih.
                     </p>
                   </div>
                 </button>
@@ -433,68 +428,66 @@ export function AddSessionView({
                   }}
                   className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                     sessionType === 'recurring'
-                      ? 'border-[#405C48] bg-[#E3E9D9]/70 text-[#45363A]'
-                      : 'border-[#DDD0BE] bg-[#FAF8F6] text-[#897A76] hover:border-[#405C48]/40'
+                      ? 'border-[#315C46] bg-[#E0ECE5] text-[#292626]'
+                      : 'border-[#C8BBAA] bg-[#F4EFE6]/60 text-[#625C58] hover:border-[#315C46]'
                   }`}
                 >
                   <Repeat
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      sessionType === 'recurring' ? 'text-[#405C48]' : 'text-[#897A76]'
+                      sessionType === 'recurring' ? 'text-[#315C46]' : 'text-[#625C58]'
                     }`}
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="text-sm font-bold text-[#45363A]">Recurring Session</p>
-                    <p className="mt-0.5 text-xs text-[#897A76]">
-                      Repeats weekly or on a custom week interval.
+                    <p className="text-sm font-semibold text-[#292626]">Sesi Rutin</p>
+                    <p className="mt-0.5 text-xs text-[#625C58]">
+                      Berulang mingguan atau dengan interval minggu tertentu.
                     </p>
                   </div>
                 </button>
               </div>
             </div>
 
-            {/* 3. Date, 4. Start Time, 5. End Time */}
+            {/* Date, Start Time, End Time */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="session-date" className="block text-xs font-bold text-[#45363A]">
-                  {sessionType === 'recurring' ? 'Start Date' : 'Session Date'}{' '}
-                  <span className="text-[#923D52]">*</span>
+                <label htmlFor="session-date" className="block text-xs font-medium text-[#292626]">
+                  {sessionType === 'recurring' ? 'Tanggal Mulai' : 'Tanggal Sesi'}{' '}
+                  <span className="text-[#8F2945]">*</span>
                 </label>
                 <input
                   id="session-date"
                   type="date"
                   value={date}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#45363A] focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#292626] focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                     validationErrors.date
-                      ? 'border-[#923D52]'
-                      : 'border-[#DDD0BE] focus:border-[#923D52]'
+                      ? 'border-[#8F2945]'
+                      : 'border-[#C8BBAA] focus:border-[#8F2945]'
                   }`}
                 />
                 {validationErrors.date && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
-                    {validationErrors.date}
-                  </p>
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">{validationErrors.date}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="start-time" className="block text-xs font-bold text-[#45363A]">
-                  Start Time <span className="text-[#923D52]">*</span>
+                <label htmlFor="start-time" className="block text-xs font-medium text-[#292626]">
+                  Jam Mulai <span className="text-[#8F2945]">*</span>
                 </label>
                 <input
                   id="start-time"
                   type="time"
                   value={startTime}
                   onChange={(e) => handleStartTimeChange(e.target.value)}
-                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#45363A] focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#292626] focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                     validationErrors.startTime
-                      ? 'border-[#923D52]'
-                      : 'border-[#DDD0BE] focus:border-[#923D52]'
+                      ? 'border-[#8F2945]'
+                      : 'border-[#C8BBAA] focus:border-[#8F2945]'
                   }`}
                 />
                 {validationErrors.startTime && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">
                     {validationErrors.startTime}
                   </p>
                 )}
@@ -502,11 +495,11 @@ export function AddSessionView({
 
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="end-time" className="block text-xs font-bold text-[#45363A]">
-                    End Time <span className="text-[#923D52]">*</span>
+                  <label htmlFor="end-time" className="block text-xs font-medium text-[#292626]">
+                    Jam Selesai <span className="text-[#8F2945]">*</span>
                   </label>
                   {computedDuration > 0 && (
-                    <span className="text-[11px] font-semibold tabular-nums text-[#897A76]">
+                    <span className="text-xs font-semibold tabular-nums text-[#625C58]">
                       {formatDurationLabel(computedDuration)}
                     </span>
                   )}
@@ -516,27 +509,27 @@ export function AddSessionView({
                   type="time"
                   value={endTime}
                   onChange={(e) => handleEndTimeChange(e.target.value)}
-                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#45363A] focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                  className={`mt-1.5 w-full rounded-lg border bg-white px-3 py-2.5 text-sm tabular-nums text-[#292626] focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                     validationErrors.endTime
-                      ? 'border-[#923D52]'
-                      : 'border-[#DDD0BE] focus:border-[#923D52]'
+                      ? 'border-[#8F2945]'
+                      : 'border-[#C8BBAA] focus:border-[#8F2945]'
                   }`}
                 />
                 {validationErrors.endTime && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">
                     {validationErrors.endTime}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* 6. Session Duration */}
+            {/* Session Duration */}
             <div>
-              <span className="block text-xs font-bold text-[#45363A]">Session Duration</span>
+              <span className="block text-xs font-medium text-[#292626]">Durasi Sesi</span>
               <div
                 role="group"
-                aria-label="Choose session duration"
-                className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl border border-[#E6D9C8] bg-[#FAF8F6] p-1 sm:grid-cols-4"
+                aria-label="Pilih durasi sesi"
+                className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] p-1 sm:grid-cols-4"
               >
                 {durationOptions.map((opt) => {
                   const active = durationPreset === opt.value;
@@ -545,10 +538,10 @@ export function AddSessionView({
                       key={opt.value}
                       type="button"
                       onClick={() => handleSelectDuration(opt.value)}
-                      className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-white text-[#923D52] shadow-xs'
-                          : 'text-[#897A76] hover:text-[#45363A]'
+                          ? 'bg-[#8F2945] text-white shadow-xs'
+                          : 'text-[#625C58] hover:text-[#292626]'
                       }`}
                     >
                       {opt.label}
@@ -561,9 +554,9 @@ export function AddSessionView({
                 <div className="mt-2.5 flex items-center gap-3">
                   <label
                     htmlFor="custom-duration-minutes"
-                    className="text-xs font-semibold text-[#897A76] whitespace-nowrap"
+                    className="text-xs font-medium text-[#625C58] whitespace-nowrap"
                   >
-                    Duration (minutes):
+                    Durasi (menit):
                   </label>
                   <input
                     id="custom-duration-minutes"
@@ -573,30 +566,31 @@ export function AddSessionView({
                     step={5}
                     value={customMinutes}
                     onChange={(e) => handleCustomMinutesChange(e.target.value)}
-                    className="w-24 rounded-lg border border-[#DDD0BE] bg-white px-3 py-1.5 text-xs font-bold tabular-nums text-[#45363A] focus:border-[#923D52] focus:outline-none"
+                    className="w-24 rounded-lg border border-[#C8BBAA] bg-white px-3 py-1.5 text-xs font-bold tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
                   />
-                  <span className="text-xs text-[#897A76]">or edit End Time directly</span>
+                  <span className="text-xs text-[#625C58]">atau ubah Jam Selesai langsung</span>
                 </div>
               )}
             </div>
 
-            {/* Recurrence Settings Panel (only when Recurring Session is chosen) */}
+            {/* Recurrence Settings Panel */}
             {sessionType === 'recurring' && (
               <div
                 data-testid="recurrence-settings"
-                className="space-y-4 rounded-xl border border-[#C7D3B7] bg-[#E3E9D9]/35 p-4"
+                className="space-y-4 rounded-xl border border-[#315C46]/50 bg-[#E0ECE5]/55 p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-lg text-[#405C48]">Recurrence Settings</h2>
-                  <span className="text-xs font-semibold text-[#405C48]">
-                    {intervalWeeks === 1 ? 'Weekly' : `Every ${intervalWeeks} weeks`}
+                  <h2 className="text-base font-semibold text-[#1F4230]">
+                    Pengaturan Pengulangan
+                  </h2>
+                  <span className="text-xs font-semibold text-[#315C46]">
+                    {intervalWeeks === 1 ? 'Mingguan' : `Setiap ${intervalWeeks} minggu`}
                   </span>
                 </div>
 
-                {/* Multi-day selector */}
                 <div>
-                  <span className="block text-xs font-bold text-[#45363A]">
-                    Teaching Days <span className="text-[#923D52]">*</span>
+                  <span className="block text-xs font-medium text-[#292626]">
+                    Hari Mengajar <span className="text-[#8F2945]">*</span>
                   </span>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {DAYS_OF_WEEK.map((day) => {
@@ -607,32 +601,31 @@ export function AddSessionView({
                           type="button"
                           aria-pressed={selected}
                           onClick={() => toggleDayOfWeek(day)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                             selected
-                              ? 'border-[#405C48] bg-[#405C48] text-white'
-                              : 'border-[#DDD0BE] bg-white text-[#45363A] hover:border-[#405C48]/50'
+                              ? 'border-[#315C46] bg-[#315C46] text-white'
+                              : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#315C46]'
                           }`}
                         >
-                          {DAY_SHORT_EN[day]}
+                          {DAY_SHORT_ID[day]}
                         </button>
                       );
                     })}
                   </div>
                   {validationErrors.daysOfWeek && (
-                    <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                    <p className="mt-1 text-xs font-medium text-[#8F2945]">
                       {validationErrors.daysOfWeek}
                     </p>
                   )}
                 </div>
 
-                {/* Custom Recurrence Interval & End Date */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label
                       htmlFor="recurrence-interval"
-                      className="block text-xs font-bold text-[#45363A]"
+                      className="block text-xs font-medium text-[#292626]"
                     >
-                      Repeat Every (Weeks)
+                      Ulangi Setiap (Minggu)
                     </label>
                     <select
                       id="recurrence-interval"
@@ -641,17 +634,17 @@ export function AddSessionView({
                         setIntervalWeeks(Number(e.target.value));
                         setConflictAlert(null);
                       }}
-                      className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm text-[#45363A] focus:border-[#405C48] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#315C46] focus:outline-none"
                     >
-                      <option value={1}>Every 1 week (Weekly)</option>
-                      <option value={2}>Every 2 weeks (Biweekly)</option>
-                      <option value={3}>Every 3 weeks</option>
-                      <option value={4}>Every 4 weeks</option>
+                      <option value={1}>Setiap 1 minggu (Mingguan)</option>
+                      <option value={2}>Setiap 2 minggu (Dua mingguan)</option>
+                      <option value={3}>Setiap 3 minggu</option>
+                      <option value={4}>Setiap 4 minggu</option>
                     </select>
                   </div>
 
                   <div>
-                    <span className="block text-xs font-bold text-[#45363A]">Schedule End</span>
+                    <span className="block text-xs font-medium text-[#292626]">Batas Jadwal</span>
                     <div className="mt-1.5 flex items-center gap-2">
                       <button
                         type="button"
@@ -660,24 +653,24 @@ export function AddSessionView({
                           setEndDate('');
                           setValidationErrors((prev) => ({ ...prev, endDate: undefined }));
                         }}
-                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors ${
+                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                           !hasEndDate
-                            ? 'border-[#405C48] bg-[#405C48] text-white'
-                            : 'border-[#DDD0BE] bg-white text-[#897A76]'
+                            ? 'border-[#315C46] bg-[#315C46] text-white'
+                            : 'border-[#C8BBAA] bg-white text-[#625C58]'
                         }`}
                       >
-                        Ongoing
+                        Berlanjut
                       </button>
                       <button
                         type="button"
                         onClick={() => setHasEndDate(true)}
-                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors ${
+                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                           hasEndDate
-                            ? 'border-[#405C48] bg-[#405C48] text-white'
-                            : 'border-[#DDD0BE] bg-white text-[#897A76]'
+                            ? 'border-[#315C46] bg-[#315C46] text-white'
+                            : 'border-[#C8BBAA] bg-white text-[#625C58]'
                         }`}
                       >
-                        End Date
+                        Tanggal Berakhir
                       </button>
                     </div>
                   </div>
@@ -685,8 +678,11 @@ export function AddSessionView({
 
                 {hasEndDate && (
                   <div>
-                    <label htmlFor="recurrence-end-date" className="block text-xs font-bold text-[#45363A]">
-                      End Date <span className="text-[#923D52]">*</span>
+                    <label
+                      htmlFor="recurrence-end-date"
+                      className="block text-xs font-medium text-[#292626]"
+                    >
+                      Tanggal Berakhir <span className="text-[#8F2945]">*</span>
                     </label>
                     <input
                       id="recurrence-end-date"
@@ -698,10 +694,10 @@ export function AddSessionView({
                         setConflictAlert(null);
                         setValidationErrors((prev) => ({ ...prev, endDate: undefined }));
                       }}
-                      className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm tabular-nums text-[#45363A] focus:border-[#405C48] focus:outline-none sm:max-w-xs"
+                      className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#315C46] focus:outline-none sm:max-w-xs"
                     />
                     {validationErrors.endDate && (
-                      <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
                         {validationErrors.endDate}
                       </p>
                     )}
@@ -710,17 +706,17 @@ export function AddSessionView({
               </div>
             )}
 
-            {/* 9. Teaching Fee (Optional) & 8. Notes (Optional) */}
+            {/* Teaching Fee & Notes */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="session-price" className="block text-xs font-bold text-[#45363A]">
-                    Teaching Fee <span className="font-normal text-[#897A76]">(optional)</span>
+                  <label htmlFor="session-price" className="block text-xs font-medium text-[#292626]">
+                    Tarif Mengajar <span className="font-normal text-[#625C58]">(opsional)</span>
                   </label>
                   {parsedPricePreview !== undefined && parsedPricePreview >= 0 && (
                     <span
                       data-testid="price-preview"
-                      className="text-xs font-bold tabular-nums text-[#923D52]"
+                      className="text-xs font-bold tabular-nums text-[#8F2945]"
                     >
                       {formatRupiah(parsedPricePreview)}
                     </span>
@@ -729,7 +725,7 @@ export function AddSessionView({
                 <div className="relative mt-1.5">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#897A76]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#625C58]"
                   >
                     Rp
                   </span>
@@ -742,63 +738,61 @@ export function AddSessionView({
                       setPriceInput(e.target.value);
                       setValidationErrors((prev) => ({ ...prev, price: undefined }));
                     }}
-                    placeholder="e.g. 150000"
-                    className={`w-full rounded-lg border bg-white py-2.5 pl-10 pr-3.5 text-sm tabular-nums text-[#45363A] placeholder:text-[#897A76]/60 focus:outline-none focus:ring-2 focus:ring-[#923D52]/20 ${
+                    placeholder="cth. 150000"
+                    className={`w-full rounded-lg border bg-white py-2.5 pl-10 pr-3.5 text-sm tabular-nums text-[#292626] placeholder:text-[#625C58]/70 focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20 ${
                       validationErrors.price
-                        ? 'border-[#923D52]'
-                        : 'border-[#DDD0BE] focus:border-[#923D52]'
+                        ? 'border-[#8F2945]'
+                        : 'border-[#C8BBAA] focus:border-[#8F2945]'
                     }`}
                   />
                 </div>
                 {validationErrors.price && (
-                  <p className="mt-1 text-xs font-semibold text-[#923D52]">
+                  <p className="mt-1 text-xs font-medium text-[#8F2945]">
                     {validationErrors.price}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="session-notes" className="block text-xs font-bold text-[#45363A]">
-                  Notes <span className="font-normal text-[#897A76]">(optional)</span>
+                <label htmlFor="session-notes" className="block text-xs font-medium text-[#292626]">
+                  Catatan / Kategori{' '}
+                  <span className="font-normal text-[#625C58]">(opsional)</span>
                 </label>
                 <input
                   id="session-notes"
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Grade 9 Algebra · Exam prep"
-                  className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-white px-3.5 py-2.5 text-sm text-[#45363A] placeholder:text-[#897A76]/60 focus:border-[#923D52] focus:outline-none focus:ring-2 focus:ring-[#923D52]/20"
+                  placeholder="cth. Matematika Kelas 9 · Persiapan ujian"
+                  className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3.5 py-2.5 text-sm text-[#292626] placeholder:text-[#625C58]/70 focus:border-[#8F2945] focus:outline-none focus:ring-2 focus:ring-[#8F2945]/20"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6D9C8] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C8BBAA] pt-4">
               <button
                 type="button"
                 onClick={() => onGoToCalendar(date)}
-                className="rounded-lg border border-[#DDD0BE] bg-white px-4 py-2.5 text-xs font-bold text-[#45363A] hover:bg-[#FAF8F6]"
+                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2.5 text-xs font-semibold text-[#292626] hover:bg-[#F4EFE6]"
               >
-                Back to Calendar
+                Kembali ke Kalender
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#923D52] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#7D3245] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#923D52]"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#8F2945] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945]"
               >
-                <span>Save Session</span>
+                <span>Simpan Sesi</span>
               </button>
             </div>
           </form>
         </section>
 
-        {/* Right Side Card: Stationery Preview */}
+        {/* Right Side Card: High-Contrast Preview */}
         <aside
-          aria-label="Session preview"
-          className="rounded-2xl border border-[#E6D9C8] bg-white p-5 shadow-xs space-y-4 lg:col-span-4"
+          aria-label="Pratinjau sesi"
+          className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-5 shadow-xs space-y-4 lg:col-span-4"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl text-[#45363A]">Calendar Card Preview</h2>
-            <Sparkles className="h-4 w-4 text-[#C4A36A]" aria-hidden="true" />
-          </div>
+          <h2 className="text-lg font-semibold text-[#292626]">Pratinjau Kartu Kalender</h2>
 
           <BotanicalDivider />
 
@@ -811,35 +805,36 @@ export function AddSessionView({
             className="rounded-xl border p-4 space-y-1.5"
           >
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
-              <span>{institutionName.trim() || 'Institution Name'}</span>
+              <span>{institutionName.trim() || 'Nama Lembaga'}</span>
               <span className="inline-flex items-center gap-1">
-                {sessionType === 'recurring' && <Repeat className="h-3 w-3" aria-hidden="true" />}
-                {sessionType === 'recurring' ? 'Recurring' : 'One-Time'}
+                {sessionType === 'recurring' && (
+                  <Repeat className="h-3 w-3 text-[#315C46]" aria-hidden="true" />
+                )}
+                {sessionType === 'recurring' ? 'Rutin' : 'Sekali'}
               </span>
             </div>
-            <p className="font-display text-xl">
-              {studentName.trim() || 'Student Name'}
-            </p>
-            <p className="text-xs font-semibold tabular-nums opacity-90">
-              {startTime} – {endTime} · {computedDuration > 0 ? formatDurationLabel(computedDuration) : '—'}
+            <p className="text-xl font-bold">{studentName.trim() || 'Nama Siswa'}</p>
+            <p className="text-xs font-semibold tabular-nums">
+              {startTime} – {endTime} ·{' '}
+              {computedDuration > 0 ? formatDurationLabel(computedDuration) : '—'}
             </p>
             {parsedPricePreview !== undefined && parsedPricePreview >= 0 && (
               <p className="text-xs font-bold tabular-nums">{formatRupiah(parsedPricePreview)}</p>
             )}
           </div>
 
-          <div className="space-y-1.5 text-xs text-[#897A76]">
+          <div className="space-y-1.5 text-xs text-[#625C58]">
             <p>
-              <strong className="text-[#45363A]">Schedule:</strong>{' '}
+              <strong className="text-[#292626]">Jadwal:</strong>{' '}
               {sessionType === 'one-time'
-                ? `${formatDisplayDate(date)} only`
-                : `${intervalWeeks === 1 ? 'Weekly' : `Every ${intervalWeeks} weeks`} on ${
-                    daysOfWeek.map((d) => DAY_SHORT_EN[d]).join(', ') || '—'
-                  } (${hasEndDate && endDate ? `until ${formatDisplayDate(endDate)}` : 'Ongoing'})`}
+                ? `${formatDisplayDate(date)} saja`
+                : `${intervalWeeks === 1 ? 'Mingguan' : `Setiap ${intervalWeeks} minggu`} pada ${
+                    daysOfWeek.map((d) => DAY_SHORT_ID[d]).join(', ') || '—'
+                  } (${hasEndDate && endDate ? `s.d. ${formatDisplayDate(endDate)}` : 'Berlanjut'})`}
             </p>
             <p>
-              <strong className="text-[#45363A]">Conflict Check:</strong> Automatically checks
-              overlapping time slots against all active one-time and recurring sessions.
+              <strong className="text-[#292626]">Cek Bentrok:</strong> Otomatis memeriksa bentrok jam
+              terhadap semua sesi aktif satu kali maupun rutin.
             </p>
           </div>
         </aside>

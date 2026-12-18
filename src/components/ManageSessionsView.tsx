@@ -2,41 +2,47 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Repeat,
+  RotateCcw,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
-import type { ToggleActiveResult } from '../App';
+import type { OccurrenceActionResult, ToggleActiveResult } from '../App';
 import {
   CalendarSession,
   ConflictCheckResult,
   DAYS_OF_WEEK,
-  DAY_SHORT_EN,
+  DAY_SHORT_ID,
   DayOfWeek,
   DurationPreset,
   InstitutionProfile,
+  MaterializedOccurrence,
   SessionType,
   ValidationResult,
 } from '../types/schedule';
 import {
   addDaysToDateString,
+  buildOccurrenceForDate,
   calculateDurationMinutes,
   calculateEndTime,
   detectDurationPreset,
-  expandSessionsInRange,
   findCalendarConflict,
   formatDisplayDate,
   formatDurationLabel,
   formatRecurrenceSummary,
   formatRupiah,
   getDayOfWeekFromDate,
+  getManagedOccurrencesForSession,
   normalizeInstitutionKey,
   parsePriceInput,
   resolveInstitutionColors,
@@ -46,7 +52,7 @@ import {
 } from '../utils/scheduleLogic';
 import { BotanicalSprig } from './BotanicalMotifs';
 
-type ManageStatusFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
+type ManageStatusFilter = 'all' | 'active' | 'paused' | 'completed';
 
 interface ManageSessionsViewProps {
   sessions: CalendarSession[];
@@ -56,7 +62,25 @@ interface ManageSessionsViewProps {
   onUpdateSession: (updated: CalendarSession) => void;
   onDeleteSession: (id: string) => void;
   onToggleActive: (id: string) => ToggleActiveResult;
+  onAddExtraDate: (
+    sessionId: string,
+    extra: { date: string; startTime: string; endTime: string; notes?: string },
+  ) => OccurrenceActionResult;
+  onUpdateOrMoveSingleOccurrence: (
+    sessionId: string,
+    fromDate: string,
+    target: {
+      date: string;
+      startTime: string;
+      endTime: string;
+      studentName?: string;
+      institutionName?: string;
+      price?: number;
+      notes?: string;
+    },
+  ) => OccurrenceActionResult;
   onCancelSingleOccurrence: (sessionId: string, date: string) => void;
+  onRestoreSingleOccurrence: (sessionId: string, date: string) => OccurrenceActionResult;
   onDeleteSingleOccurrence: (sessionId: string, date: string) => void;
   onGoToAdd: () => void;
 }
@@ -69,7 +93,10 @@ export function ManageSessionsView({
   onUpdateSession,
   onDeleteSession,
   onToggleActive,
+  onAddExtraDate,
+  onUpdateOrMoveSingleOccurrence,
   onCancelSingleOccurrence,
+  onRestoreSingleOccurrence,
   onDeleteSingleOccurrence,
   onGoToAdd,
 }: ManageSessionsViewProps) {
@@ -82,14 +109,34 @@ export function ManageSessionsView({
   const [statusFilter, setStatusFilter] = useState<ManageStatusFilter>('all');
 
   const [expandedSeriesId, setExpandedSeriesId] = useState<string | null>(null);
+  const [quickExtraSessionId, setQuickExtraSessionId] = useState<string | null>(null);
+  const [quickExtraDate, setQuickExtraDate] = useState<string>(todayDate);
+  const [quickExtraStart, setQuickExtraStart] = useState<string>('13:00');
+  const [quickExtraEnd, setQuickExtraEnd] = useState<string>('14:00');
+  const [quickExtraError, setQuickExtraError] = useState<string | null>(null);
+
+  // Inline occurrence edit/move state (used in card expanded list & inside Edit Modal)
+  const [editingOccKey, setEditingOccKey] = useState<string | null>(null);
+  const [occEditDate, setOccEditDate] = useState<string>('');
+  const [occEditStart, setOccEditStart] = useState<string>('');
+  const [occEditEnd, setOccEditEnd] = useState<string>('');
+  const [occEditNotes, setOccEditNotes] = useState<string>('');
+  const [occEditError, setOccEditError] = useState<string | null>(null);
+
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [actionAlert, setActionAlert] = useState<{ title: string; message: string } | null>(null);
   const [toggleConflictAlert, setToggleConflictAlert] = useState<{
     session: CalendarSession;
     conflict: ConflictCheckResult;
   } | null>(null);
 
-  // Edit modal state
-  const [editingSession, setEditingSession] = useState<CalendarSession | null>(null);
+  // Full Edit Modal state (tracks session ID so live occurrence adjustments reflect immediately)
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const editingSession = useMemo(
+    () => (editingSessionId ? sessions.find((s) => s.id === editingSessionId) ?? null : null),
+    [sessions, editingSessionId],
+  );
+
   const [editStudentName, setEditStudentName] = useState('');
   const [editInstitutionName, setEditInstitutionName] = useState('');
   const [editSessionType, setEditSessionType] = useState<SessionType>('one-time');
@@ -107,11 +154,19 @@ export function ManageSessionsView({
   const [editErrors, setEditErrors] = useState<ValidationResult['errors']>({});
   const [editConflict, setEditConflict] = useState<ConflictCheckResult | null>(null);
 
+  // Inside Edit Form -> Custom extra date picker
+  const [modalExtraOpen, setModalExtraOpen] = useState(false);
+  const [modalExtraDate, setModalExtraDate] = useState(todayDate);
+  const [modalExtraStart, setModalExtraStart] = useState('13:00');
+  const [modalExtraEnd, setModalExtraEnd] = useState('14:00');
+  const [modalAdjError, setModalAdjError] = useState<string | null>(null);
+  const [modalAdjSuccess, setModalAdjSuccess] = useState<string | null>(null);
+
   // Delete confirmation state
   const [deletingSession, setDeletingSession] = useState<CalendarSession | null>(null);
 
   const startEditing = (session: CalendarSession) => {
-    setEditingSession(session);
+    setEditingSessionId(session.id);
     setEditStudentName(session.studentName);
     setEditInstitutionName(session.institutionName);
     setEditSessionType(session.sessionType);
@@ -130,6 +185,14 @@ export function ManageSessionsView({
     setEditIsActive(session.isActive);
     setEditErrors({});
     setEditConflict(null);
+    setModalExtraOpen(false);
+    setModalExtraDate(todayDate);
+    setModalExtraStart(session.startTime);
+    setModalExtraEnd(session.endTime);
+    setModalAdjError(null);
+    setModalAdjSuccess(null);
+    setEditingOccKey(null);
+    setOccEditError(null);
   };
 
   useEffect(() => {
@@ -142,16 +205,16 @@ export function ManageSessionsView({
     }
   }, [initialEditSessionId, sessions, onClearInitialEdit]);
 
-  const classifySessionStatus = (s: CalendarSession): 'upcoming' | 'completed' | 'cancelled' => {
-    if (!s.isActive || s.isCancelled) return 'cancelled';
+  const classifySessionStatus = (s: CalendarSession): 'active' | 'paused' | 'completed' => {
+    if (!s.isActive || s.isCancelled) return 'paused';
     if (s.sessionType === 'one-time') {
       const done = s.date < todayDate || (s.date === todayDate && s.endTime <= nowTime);
-      return done ? 'completed' : 'upcoming';
+      return done ? 'completed' : 'active';
     }
     if (s.endDate && s.endDate < todayDate) {
       return 'completed';
     }
-    return 'upcoming';
+    return 'active';
   };
 
   const filteredSessions = useMemo(() => {
@@ -159,7 +222,7 @@ export function ManageSessionsView({
     return [...sessions]
       .sort((a, b) => {
         if (a.sessionType !== b.sessionType) {
-          return a.sessionType === 'one-time' ? -1 : 1;
+          return a.sessionType === 'recurring' ? -1 : 1;
         }
         if (a.date !== b.date) return a.date.localeCompare(b.date);
         return a.startTime.localeCompare(b.startTime);
@@ -176,14 +239,7 @@ export function ManageSessionsView({
         }
         if (statusFilter !== 'all') {
           const status = classifySessionStatus(s);
-          const hasCancelledOverrides =
-            s.sessionType === 'recurring' &&
-            Boolean(s.overrides && Object.values(s.overrides).some((o) => o.cancelled));
-          if (statusFilter === 'cancelled') {
-            if (status !== 'cancelled' && !hasCancelledOverrides) return false;
-          } else if (status !== statusFilter) {
-            return false;
-          }
+          if (status !== statusFilter) return false;
         }
         if (!query) return true;
         return (
@@ -196,6 +252,7 @@ export function ManageSessionsView({
 
   const handleToggleRow = (session: CalendarSession) => {
     setToggleConflictAlert(null);
+    setActionAlert(null);
     const result = onToggleActive(session.id);
     if (!result.ok && result.conflict) {
       setStatusNotice(null);
@@ -205,10 +262,81 @@ export function ManageSessionsView({
     if (result.ok) {
       setStatusNotice(
         result.nextIsActive
-          ? `${session.studentName} resumed as Active.`
-          : `${session.studentName} paused (Holiday / Inactive).`,
+          ? `${session.studentName} diaktifkan kembali.`
+          : `${session.studentName} dijeda (Libur / Nonaktif).`,
       );
     }
+  };
+
+  const openQuickExtraPicker = (session: CalendarSession) => {
+    if (quickExtraSessionId === session.id) {
+      setQuickExtraSessionId(null);
+      return;
+    }
+    setQuickExtraSessionId(session.id);
+    setQuickExtraDate(todayDate);
+    setQuickExtraStart(session.startTime);
+    setQuickExtraEnd(session.endTime);
+    setQuickExtraError(null);
+  };
+
+  const handleSubmitQuickExtra = (session: CalendarSession) => {
+    setQuickExtraError(null);
+    const result = onAddExtraDate(session.id, {
+      date: quickExtraDate,
+      startTime: quickExtraStart,
+      endTime: quickExtraEnd,
+    });
+    if (!result.ok) {
+      setQuickExtraError(`${result.errorTitle ?? 'Gagal'}: ${result.errorMessage ?? ''}`.trim());
+      return;
+    }
+    setQuickExtraSessionId(null);
+    setExpandedSeriesId(session.id);
+    setStatusNotice(
+      `Tanggal tambahan ${formatDisplayDate(quickExtraDate)} (${quickExtraStart}–${quickExtraEnd}) ditambahkan untuk ${session.studentName}.`,
+    );
+  };
+
+  const openInlineOccEditor = (occ: MaterializedOccurrence) => {
+    setEditingOccKey(occ.occurrenceKey);
+    setOccEditDate(occ.date);
+    setOccEditStart(occ.startTime);
+    setOccEditEnd(occ.endTime);
+    setOccEditNotes(occ.notes ?? '');
+    setOccEditError(null);
+  };
+
+  const handleSaveInlineOcc = (sessionId: string, occ: MaterializedOccurrence) => {
+    setOccEditError(null);
+    const res = onUpdateOrMoveSingleOccurrence(sessionId, occ.date, {
+      date: occEditDate,
+      startTime: occEditStart,
+      endTime: occEditEnd,
+      notes: occEditNotes.trim() || undefined,
+    });
+    if (!res.ok) {
+      setOccEditError(`${res.errorTitle ?? 'Gagal'}: ${res.errorMessage ?? ''}`.trim());
+      return;
+    }
+    setEditingOccKey(null);
+    const msg =
+      occEditDate !== occ.date
+        ? `Pertemuan dipindah dari ${formatDisplayDate(occ.date)} ke ${formatDisplayDate(occEditDate)} (${occEditStart}–${occEditEnd}).`
+        : `Pertemuan ${formatDisplayDate(occ.date)} diperbarui menjadi ${occEditStart}–${occEditEnd}.`;
+    setStatusNotice(msg);
+  };
+
+  const handleRestoreOcc = (sessionId: string, date: string) => {
+    setActionAlert(null);
+    const res = onRestoreSingleOccurrence(sessionId, date);
+    if (!res.ok) {
+      const title = res.errorTitle ?? 'Tidak dapat memulihkan';
+      const message = res.errorMessage ?? '';
+      setActionAlert({ title, message });
+      return;
+    }
+    setStatusNotice(`Pertemuan ${formatDisplayDate(date)} berhasil dipulihkan.`);
   };
 
   const handleSaveEdit = (e: FormEvent) => {
@@ -274,9 +402,227 @@ export function ManageSessionsView({
     }
 
     onUpdateSession(updated);
-    setEditingSession(null);
+    setEditingSessionId(null);
     setToggleConflictAlert(null);
-    setStatusNotice(`Updated schedule for ${updated.studentName}.`);
+    setStatusNotice(`Jadwal ${updated.studentName} diperbarui.`);
+  };
+
+  const renderOccurrenceRow = (session: CalendarSession, occ: MaterializedOccurrence) => {
+    const isEditingThis = editingOccKey === occ.occurrenceKey;
+    const isExtra = occ.occurrenceKind === 'extra';
+    const isMoved = occ.occurrenceKind === 'moved';
+
+    return (
+      <div
+        key={occ.occurrenceKey}
+        data-testid={`occurrence-item-${occ.date}`}
+        className={`rounded-xl border p-3 transition-colors ${
+          occ.isCancelled
+            ? 'border-[#C65D78] bg-[#F7E2E7]/65'
+            : isExtra || isMoved
+              ? 'border-[#E0AD42] bg-[#FAF0D2]/75'
+              : 'border-[#C8BBAA] bg-[#FFFDF8]'
+        }`}
+      >
+        {!isEditingThis ? (
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`text-sm font-bold tabular-nums ${
+                    occ.isCancelled ? 'line-through text-[#8F2945]' : 'text-[#292626]'
+                  }`}
+                >
+                  {formatDisplayDate(occ.date)}
+                </span>
+
+                {occ.isCancelled ? (
+                  <span className="rounded bg-[#8F2945] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    Dibatalkan
+                  </span>
+                ) : isExtra ? (
+                  <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                    Tanggal Tambahan
+                  </span>
+                ) : isMoved ? (
+                  <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                    Dipindah
+                  </span>
+                ) : (
+                  <span className="rounded bg-[#E0ECE5] border border-[#315C46]/40 px-1.5 py-0.5 text-[11px] font-semibold text-[#1F4230]">
+                    Reguler
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#625C58] tabular-nums">
+                <span
+                  className={`font-semibold ${
+                    occ.isCancelled ? 'line-through text-[#8F2945]' : 'text-[#292626]'
+                  }`}
+                >
+                  {occ.startTime} – {occ.endTime} ({formatDurationLabel(occ.durationMinutes)})
+                </span>
+                {occ.movedFromDate && (
+                  <span className="font-medium text-[#6B4907]">
+                    Dari {formatDisplayDate(occ.movedFromDate)}
+                  </span>
+                )}
+                {occ.notes && occ.notes !== session.notes && (
+                  <span className="text-[#625C58]">· {occ.notes}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {occ.isCancelled ? (
+                <button
+                  type="button"
+                  onClick={() => handleRestoreOcc(session.id, occ.date)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#315C46] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#264836]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Pulihkan</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openInlineOccEditor(occ)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-semibold text-[#292626] hover:border-[#8F2945] hover:text-[#8F2945]"
+                  >
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                    <span>Edit / Pindah</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCancelSingleOccurrence(session.id, occ.date);
+                      setStatusNotice(`Pertemuan ${formatDisplayDate(occ.date)} dibatalkan.`);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-2.5 py-1.5 text-xs font-semibold text-[#8F2945] hover:bg-[#efd2d9]"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    <span>Batalkan</span>
+                  </button>
+                </>
+              )}
+              {(isExtra || isMoved) && (
+                <button
+                  type="button"
+                  aria-label={`Hapus permanen tanggal ${formatDisplayDate(occ.date)}`}
+                  onClick={() => {
+                    onDeleteSingleOccurrence(session.id, occ.date);
+                    setStatusNotice(`Tanggal ${formatDisplayDate(occ.date)} dihapus.`);
+                  }}
+                  className="rounded-lg border border-[#C8BBAA] p-1.5 text-[#625C58] hover:border-[#8F2945] hover:text-[#8F2945]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#8F2945]">
+                Edit / Pindah Pertemuan ({formatDisplayDate(occ.date)})
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingOccKey(null);
+                  setOccEditError(null);
+                }}
+                className="text-xs font-semibold text-[#625C58] hover:text-[#292626]"
+              >
+                Tutup
+              </button>
+            </div>
+
+            {occEditError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-3 py-2 text-xs font-medium text-[#6E1B31]"
+              >
+                {occEditError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+              <div>
+                <label className="block text-[11px] font-medium text-[#292626]">Tanggal Baru</label>
+                <input
+                  type="date"
+                  value={occEditDate}
+                  onChange={(e) => {
+                    setOccEditDate(e.target.value);
+                    setOccEditError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#292626]">Jam Mulai</label>
+                <input
+                  type="time"
+                  value={occEditStart}
+                  onChange={(e) => {
+                    const dur = calculateDurationMinutes(occEditStart, occEditEnd);
+                    setOccEditStart(e.target.value);
+                    if (dur >= 15) setOccEditEnd(calculateEndTime(e.target.value, dur));
+                    setOccEditError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#292626]">Jam Selesai</label>
+                <input
+                  type="time"
+                  value={occEditEnd}
+                  onChange={(e) => {
+                    setOccEditEnd(e.target.value);
+                    setOccEditError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#292626]">Catatan</label>
+                <input
+                  type="text"
+                  value={occEditNotes}
+                  onChange={(e) => setOccEditNotes(e.target.value)}
+                  placeholder="Opsional"
+                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingOccKey(null);
+                  setOccEditError(null);
+                }}
+                className="rounded-lg border border-[#C8BBAA] bg-white px-3 py-1.5 text-xs font-semibold text-[#292626]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveInlineOcc(session.id, occ)}
+                className="rounded-lg bg-[#8F2945] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#762038]"
+              >
+                {occEditDate !== occ.date ? 'Pindahkan Tanggal Ini' : 'Simpan Pertemuan'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -284,27 +630,27 @@ export function ManageSessionsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <span className="font-accent text-base italic text-[#923D52]">
-              One-time events & recurring series
+            <span className="text-sm font-medium text-[#8F2945]">
+              Manajemen jadwal & penyesuaian tanggal individual
             </span>
             <BotanicalSprig className="hidden h-5 w-12 sm:block" />
           </div>
-          <h1 className="mt-0.5 font-display text-3xl tracking-tight text-[#45363A] sm:text-4xl text-balance">
-            Manage Sessions
+          <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl text-balance">
+            Kelola Jadwal
           </h1>
-          <p className="mt-1 text-sm text-[#897A76]">
-            Search students, filter by institution or session type, inspect recurring occurrences,
-            or toggle holiday pauses.
+          <p className="mt-1 text-sm text-[#625C58]">
+            Atur setiap jadwal siswa, tambah tanggal ekstra, pindahkan pertemuan rutin, atau
+            batalkan tanggal tertentu dengan mudah.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onGoToAdd}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#923D52] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#7D3245] whitespace-nowrap shrink-0 sm:text-sm"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] whitespace-nowrap shrink-0 sm:text-sm"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Session</span>
+          <span>Tambah Sesi</span>
         </button>
       </div>
 
@@ -313,25 +659,49 @@ export function ManageSessionsView({
         <div
           role="alert"
           data-testid="toggle-conflict-alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#D99AA5] bg-[#F0D9D7]/70 p-4 text-[#45363A]"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-4 text-[#292626]"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#923D52] shrink-0" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#8F2945] shrink-0" aria-hidden="true" />
             <div className="space-y-1 text-sm">
-              <p className="font-bold text-[#923D52]">
-                Cannot resume {toggleConflictAlert.session.studentName}:{' '}
+              <p className="font-bold text-[#8F2945]">
+                Tidak dapat mengaktifkan {toggleConflictAlert.session.studentName}:{' '}
                 {toggleConflictAlert.conflict.title}
               </p>
-              <p className="text-xs text-[#45363A]">
+              <p className="text-xs font-medium text-[#292626]">
                 {toggleConflictAlert.conflict.message}
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Close conflict alert"
+            aria-label="Tutup peringatan bentrok"
             onClick={() => setToggleConflictAlert(null)}
-            className="rounded p-1 text-[#923D52] hover:bg-[#F0D9D7]"
+            className="rounded p-1 text-[#8F2945] hover:bg-[#efd2d9]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Action Error Alert (e.g. restore conflict) */}
+      {actionAlert && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-4 text-[#292626]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#8F2945] shrink-0" aria-hidden="true" />
+            <div className="space-y-0.5 text-sm">
+              <p className="font-bold text-[#8F2945]">{actionAlert.title}</p>
+              <p className="text-xs font-medium text-[#292626]">{actionAlert.message}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup peringatan"
+            onClick={() => setActionAlert(null)}
+            className="rounded p-1 text-[#8F2945] hover:bg-[#efd2d9]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -341,7 +711,7 @@ export function ManageSessionsView({
       {statusNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#A8B59A] bg-[#E3E9D9]/75 px-4 py-3 text-sm text-[#405C48]"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#315C46] bg-[#E0ECE5] px-4 py-3 text-sm text-[#1F4230]"
         >
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -349,9 +719,9 @@ export function ManageSessionsView({
           </div>
           <button
             type="button"
-            aria-label="Dismiss notification"
+            aria-label="Tutup notifikasi"
             onClick={() => setStatusNotice(null)}
-            className="rounded p-1 hover:bg-[#C7D3B7]/50"
+            className="rounded p-1 hover:bg-[#cde0d4]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -359,313 +729,506 @@ export function ManageSessionsView({
       )}
 
       {sessions.length === 0 ? (
-        <section className="rounded-2xl border border-[#E6D9C8] bg-white px-6 py-14 text-center">
-          <p className="font-display text-2xl text-[#45363A]">No Saved Sessions Yet</p>
-          <p className="mt-1.5 text-sm text-[#897A76]">
-            Add your first one-time or recurring teaching session to manage it here.
+        <section className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-14 text-center">
+          <p className="text-2xl font-bold text-[#292626]">Belum Ada Jadwal Tersimpan</p>
+          <p className="mt-1.5 text-sm text-[#625C58]">
+            Tambahkan sesi mengajar satu kali atau rutin pertama Anda untuk dikelola di sini.
           </p>
           <button
             type="button"
             onClick={onGoToAdd}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#923D52] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#7D3245]"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8F2945] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#762038]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add First Session</span>
+            <span>Tambah Sesi Pertama</span>
           </button>
         </section>
       ) : (
         <section className="space-y-4">
-          {/* Search & Filters Bar */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#E6D9C8] bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative flex-1 max-w-md">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#897A76]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label="Search by student name"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student, institution, or notes..."
-                className="w-full rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] py-2 pl-9 pr-3.5 text-sm text-[#45363A] placeholder:text-[#897A76]/70 focus:border-[#923D52] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Type segmented filter */}
-              <div
-                role="group"
-                aria-label="Filter by session type"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] p-1"
-              >
-                {(
-                  [
-                    { id: 'all', label: 'All Types' },
-                    { id: 'one-time', label: 'One-Time' },
-                    { id: 'recurring', label: 'Recurring' },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTypeFilter(t.id)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap ${
-                      typeFilter === t.id
-                        ? 'bg-[#923D52] text-white'
-                        : 'text-[#897A76] hover:text-[#45363A]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+          {/* Search & Direct Button Filters (NO dropdowns) */}
+          <div className="space-y-3 rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-4 shadow-2xs">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative flex-1 max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#625C58]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  aria-label="Cari berdasarkan nama siswa"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari siswa, lembaga, atau kategori/catatan..."
+                  className="w-full rounded-lg border border-[#C8BBAA] bg-white py-2 pl-9 pr-3.5 text-sm text-[#292626] placeholder:text-[#625C58] focus:border-[#8F2945] focus:outline-none"
+                />
               </div>
 
-              {/* Status filter */}
-              <select
-                aria-label="Filter by status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as ManageStatusFilter)}
-                className="rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-xs font-bold text-[#45363A] focus:border-[#923D52] focus:outline-none"
-              >
-                <option value="all">All Statuses</option>
-                <option value="upcoming">Upcoming</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled / Paused</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {/* Type segmented filter */}
+                <div
+                  role="group"
+                  aria-label="Filter berdasarkan jenis sesi"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] p-1"
+                >
+                  {(
+                    [
+                      { id: 'all', label: 'Semua Jenis' },
+                      { id: 'recurring', label: 'Rutin' },
+                      { id: 'one-time', label: 'Sekali' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTypeFilter(t.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        typeFilter === t.id
+                          ? 'bg-[#8F2945] text-white'
+                          : 'text-[#625C58] hover:text-[#292626]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
 
-              {/* Institution filter */}
-              <select
-                aria-label="Filter by institution"
-                value={institutionFilter}
-                onChange={(e) => setInstitutionFilter(e.target.value)}
-                className="rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-xs font-bold text-[#45363A] focus:border-[#923D52] focus:outline-none"
-              >
-                <option value="all">All Institutions</option>
-                {institutions.map((inst) => (
-                  <option key={inst.key} value={inst.key}>
-                    {inst.name}
-                  </option>
-                ))}
-              </select>
+                {/* Status segmented filter (replaces dropdown) */}
+                <div
+                  role="group"
+                  aria-label="Filter berdasarkan status"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] p-1"
+                >
+                  {(
+                    [
+                      { id: 'all', label: 'Semua Status' },
+                      { id: 'active', label: 'Aktif' },
+                      { id: 'paused', label: 'Dijeda' },
+                      { id: 'completed', label: 'Selesai' },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setStatusFilter(st.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        statusFilter === st.id
+                          ? 'bg-[#315C46] text-white'
+                          : 'text-[#625C58] hover:text-[#292626]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
+
+            {/* Institution Direct Button Chips (replaces dropdown) */}
+            {institutions.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filter berdasarkan lembaga"
+                className="flex flex-wrap items-center gap-1.5 border-t border-[#C8BBAA]/60 pt-3"
+              >
+                <span className="mr-1 text-xs font-medium text-[#625C58]">Lembaga:</span>
+                <button
+                  type="button"
+                  onClick={() => setInstitutionFilter('all')}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    institutionFilter === 'all'
+                      ? 'border-[#8F2945] bg-[#8F2945] text-white'
+                      : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945]'
+                  }`}
+                >
+                  Semua Lembaga
+                </button>
+                {institutions.map((inst) => {
+                  const colors = resolveInstitutionColors(inst.name, institutions);
+                  const active = institutionFilter === inst.key;
+                  return (
+                    <button
+                      key={inst.key}
+                      type="button"
+                      onClick={() => setInstitutionFilter(inst.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        active
+                          ? 'border-[#292626] bg-[#292626] text-white'
+                          : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945]'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: colors.swatchHex }}
+                        className="h-2 w-2 rounded-full shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{inst.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Sessions List */}
-          <div className="space-y-3">
+          {/* Dedicated Schedule Cards */}
+          <div className="space-y-4">
             {filteredSessions.length === 0 ? (
-              <div className="rounded-2xl border border-[#E6D9C8] bg-white px-6 py-12 text-center text-sm text-[#897A76]">
-                No sessions match your current search or filter criteria.
+              <div className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-12 text-center text-sm text-[#625C58]">
+                Tidak ada sesi yang cocok dengan pencarian atau filter Anda.
               </div>
             ) : (
               filteredSessions.map((session) => {
                 const colors = resolveInstitutionColors(session.institutionName, institutions);
                 const status = classifySessionStatus(session);
+                const isRecurring = session.sessionType === 'recurring';
                 const isExpanded = expandedSeriesId === session.id;
-                const previewOccurrences = isExpanded
-                  ? expandSessionsInRange(
-                      [session],
-                      session.date > todayDate ? session.date : todayDate,
-                      addDaysToDateString(
-                        session.date > todayDate ? session.date : todayDate,
-                        60,
-                      ),
-                      { includeInactiveOrCancelled: true },
-                    ).slice(0, 8)
-                  : [];
+                const isQuickExtraOpen = quickExtraSessionId === session.id;
+
+                const managedOccurrences =
+                  isExpanded && isRecurring
+                    ? getManagedOccurrencesForSession(
+                        session,
+                        todayDate,
+                        addDaysToDateString(todayDate, 90),
+                        16,
+                      )
+                    : [];
+
+                const extraCount = session.extraDates?.filter((e) => !e.cancelled).length ?? 0;
+                const cancelledCount =
+                  (session.overrides
+                    ? Object.values(session.overrides).filter((o) => o.cancelled).length
+                    : 0) + (session.extraDates?.filter((e) => e.cancelled).length ?? 0);
 
                 return (
-                  <div
+                  <article
                     key={session.id}
                     data-testid={`manage-session-card-${session.id}`}
-                    className={`rounded-2xl border border-[#E6D9C8] bg-white p-4 transition-colors sm:p-5 ${
-                      !session.isActive ? 'opacity-75 bg-[#FAF8F6]' : ''
+                    className={`rounded-2xl border bg-[#FFFDF8] p-5 shadow-2xs transition-colors ${
+                      !session.isActive
+                        ? 'border-[#C65D78]/70 bg-[#F4EFE6]/80'
+                        : 'border-[#C8BBAA]'
                     }`}
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                      <div className="flex items-start gap-3.5 min-w-0">
-                        {/* Active / Pause Switch */}
-                        <div className="pt-0.5 shrink-0">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={session.isActive}
-                            aria-label={`Toggle active status for ${session.studentName}`}
-                            onClick={() => handleToggleRow(session)}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors duration-100 ${
-                              session.isActive
-                                ? 'border-[#405C48] bg-[#405C48]'
-                                : 'border-[#DDD0BE] bg-[#E9E5DF]'
+                    {/* Card Header: Student, Institution, Category, Status */}
+                    <div className="flex flex-col gap-4 border-b border-[#C8BBAA]/70 pb-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-xl font-bold text-[#292626]">{session.studentName}</h2>
+                          <span
+                            style={{
+                              backgroundColor: colors.bgHex,
+                              color: colors.textHex,
+                              borderColor: colors.borderHex,
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold"
+                          >
+                            <span
+                              style={{ backgroundColor: colors.swatchHex }}
+                              className="h-2 w-2 rounded-full shrink-0"
+                              aria-hidden="true"
+                            />
+                            {session.institutionName}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                              isRecurring
+                                ? 'border-[#315C46] bg-[#E0ECE5] text-[#1F4230]'
+                                : 'border-[#C65D78] bg-[#F7E2E7] text-[#6E1B31]'
                             }`}
                           >
-                            <span
-                              aria-hidden="true"
-                              className={`pointer-events-none inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform duration-100 ${
-                                session.isActive ? 'translate-x-5' : 'translate-x-0'
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-display text-xl text-[#45363A]">
-                              {session.studentName}
-                            </h2>
-                            <span className="text-xs font-semibold text-[#897A76]">·</span>
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#45363A]">
-                              <span
-                                style={{ backgroundColor: colors.swatchHex }}
-                                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{session.institutionName}</span>
-                            </span>
-                            <span className="text-xs font-semibold text-[#897A76]">·</span>
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                status === 'cancelled'
-                                  ? 'text-[#923D52]'
-                                  : status === 'completed'
-                                    ? 'text-[#897A76]'
-                                    : 'text-[#405C48]'
-                              }`}
-                            >
-                              {session.sessionType === 'recurring' ? (
-                                <Repeat className="h-3 w-3" aria-hidden="true" />
-                              ) : (
-                                <Calendar className="h-3 w-3" aria-hidden="true" />
-                              )}
-                              <span>
-                                {status === 'cancelled'
-                                  ? 'Paused / Cancelled'
-                                  : status === 'completed'
-                                    ? 'Completed'
-                                    : session.sessionType === 'recurring'
-                                      ? 'Active Recurring'
-                                      : 'Upcoming One-Time'}
-                              </span>
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#897A76] tabular-nums">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-[#45363A]">
-                              <Clock className="h-3.5 w-3.5 text-[#C4A36A]" aria-hidden="true" />
-                              {session.startTime} – {session.endTime} (
-                              {formatDurationLabel(session.durationMinutes)})
-                            </span>
-                            <span>{formatRecurrenceSummary(session)}</span>
-                            {session.price !== undefined && (
-                              <span className="font-bold text-[#923D52]">
-                                {formatRupiah(session.price)} / session
-                              </span>
+                            {isRecurring ? (
+                              <Repeat className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <Calendar className="h-3 w-3" aria-hidden="true" />
                             )}
-                          </div>
-
-                          {session.notes && (
-                            <p className="text-xs text-[#897A76]">{session.notes}</p>
-                          )}
+                            <span>{isRecurring ? 'Sesi Rutin' : 'Sesi Sekali'}</span>
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                              status === 'paused'
+                                ? 'bg-[#8F2945] text-white'
+                                : status === 'completed'
+                                  ? 'bg-[#625C58] text-white'
+                                  : 'bg-[#315C46] text-white'
+                            }`}
+                          >
+                            {status === 'paused'
+                              ? 'Dijeda / Libur'
+                              : status === 'completed'
+                                ? 'Selesai'
+                                : 'Aktif'}
+                          </span>
                         </div>
+
+                        <p className="text-xs font-medium text-[#625C58]">
+                          Kategori / Catatan:{' '}
+                          <span className="font-semibold text-[#292626]">
+                            {session.notes || (isRecurring ? 'Les Privat Rutin' : 'Sesi Tunggal')}
+                          </span>
+                          {(extraCount > 0 || cancelledCount > 0) && (
+                            <span className="ml-2 font-semibold text-[#6B4907]">
+                              · {extraCount > 0 ? `${extraCount} tanggal tambahan/pindahan` : ''}
+                              {extraCount > 0 && cancelledCount > 0 ? ', ' : ''}
+                              {cancelledCount > 0 ? `${cancelledCount} dibatalkan` : ''}
+                            </span>
+                          )}
+                        </p>
                       </div>
 
-                      {/* Actions */}
+                      {/* Visible Action Buttons (Zero Dropdowns) */}
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {session.sessionType === 'recurring' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedSeriesId((prev) =>
-                                prev === session.id ? null : session.id,
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] px-3 py-1.5 text-xs font-bold text-[#45363A] hover:border-[#405C48]"
-                          >
-                            <span>Occurrences</span>
-                            {isExpanded ? (
-                              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => startEditing(session)}
                           aria-label={`Edit ${session.studentName}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#DDD0BE] bg-white px-3 py-1.5 text-xs font-bold text-[#45363A] hover:border-[#923D52]/50 hover:text-[#923D52]"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
                         </button>
+
+                        {isRecurring && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openQuickExtraPicker(session)}
+                              aria-expanded={isQuickExtraOpen}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32]"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Tambah Tanggal</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedSeriesId((prev) =>
+                                  prev === session.id ? null : session.id,
+                                )
+                              }
+                              aria-expanded={isExpanded}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#315C46] bg-[#E0ECE5] px-3 py-2 text-xs font-semibold text-[#1F4230] hover:bg-[#d0e2d7]"
+                            >
+                              <span>Lihat Pertemuan</span>
+                              {isExpanded ? (
+                                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRow(session)}
+                          aria-label={
+                            session.isActive
+                              ? `Jeda ${session.studentName}`
+                              : `Aktifkan ${session.studentName}`
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                            session.isActive
+                              ? 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945] hover:text-[#8F2945]'
+                              : 'border-[#315C46] bg-[#315C46] text-white hover:bg-[#264836]'
+                          }`}
+                        >
+                          {session.isActive ? (
+                            <>
+                              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Jeda</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Aktifkan</span>
+                            </>
+                          )}
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => setDeletingSession(session)}
-                          aria-label={`Delete ${session.studentName}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E3C0BD] bg-white px-3 py-1.5 text-xs font-bold text-[#923D52] hover:bg-[#F0D9D7]/60"
+                          aria-label={`Hapus ${session.studentName}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#C65D78] bg-white px-3 py-2 text-xs font-semibold text-[#8F2945] hover:bg-[#F7E2E7]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Delete</span>
+                          <span>Hapus</span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Expandable Occurrences List for Recurring Series */}
-                    {isExpanded && session.sessionType === 'recurring' && (
-                      <div className="mt-4 border-t border-[#E6D9C8] pt-3">
-                        <p className="text-xs font-bold text-[#405C48] mb-2">
-                          Upcoming Occurrences in This Series (next 60 days):
-                        </p>
-                        {previewOccurrences.length === 0 ? (
-                          <p className="text-xs text-[#897A76]">
-                            No upcoming occurrences scheduled in the next 60 days.
+                    {/* Structured Schedule Details Grid */}
+                    <dl className="mt-4 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+                      <div>
+                        <dt className="font-medium text-[#625C58]">
+                          {isRecurring ? 'Hari Mengajar Default' : 'Tanggal Sesi'}
+                        </dt>
+                        <dd className="mt-1 font-semibold text-[#292626]">
+                          {isRecurring
+                            ? session.daysOfWeek.map((d) => DAY_SHORT_ID[d]).join(', ')
+                            : formatDisplayDate(session.date)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium text-[#625C58]">
+                          {isRecurring ? 'Jam Mengajar Default' : 'Jam Mengajar'}
+                        </dt>
+                        <dd className="mt-1 inline-flex items-center gap-1 font-semibold text-[#292626] tabular-nums">
+                          <Clock className="h-3.5 w-3.5 text-[#315C46]" aria-hidden="true" />
+                          {session.startTime} – {session.endTime} (
+                          {formatDurationLabel(session.durationMinutes)})
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium text-[#625C58]">Pola / Rentang</dt>
+                        <dd className="mt-1 font-semibold text-[#292626]">
+                          {formatRecurrenceSummary(session)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium text-[#625C58]">Tarif Mengajar</dt>
+                        <dd className="mt-1 font-bold text-[#8F2945] tabular-nums">
+                          {session.price !== undefined
+                            ? `${formatRupiah(session.price)} / sesi`
+                            : 'Tidak diatur'}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {/* Direct "Tambah Tanggal" Picker Panel */}
+                    {isQuickExtraOpen && isRecurring && (
+                      <div
+                        data-testid={`quick-extra-panel-${session.id}`}
+                        className="mt-4 rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/60 p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-semibold text-[#292626]">
+                              Tambah Tanggal Tambahan untuk {session.studentName}
+                            </h3>
+                            <p className="text-xs text-[#625C58]">
+                              Jam default ({session.startTime}–{session.endTime}) disalin otomatis.
+                              Ubah jika diperlukan.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setQuickExtraSessionId(null)}
+                            className="rounded p-1 text-[#625C58] hover:text-[#292626]"
+                          >
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {quickExtraError && (
+                          <div
+                            role="alert"
+                            className="rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-3 py-2 text-xs font-medium text-[#6E1B31]"
+                          >
+                            {quickExtraError}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
+                          <div>
+                            <label className="block text-xs font-medium text-[#292626]">
+                              Pilih Tanggal Tambahan *
+                            </label>
+                            <input
+                              type="date"
+                              value={quickExtraDate}
+                              onChange={(e) => {
+                                setQuickExtraDate(e.target.value);
+                                setQuickExtraError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#292626]">
+                              Jam Mulai
+                            </label>
+                            <input
+                              type="time"
+                              value={quickExtraStart}
+                              onChange={(e) => {
+                                const dur = calculateDurationMinutes(quickExtraStart, quickExtraEnd);
+                                setQuickExtraStart(e.target.value);
+                                if (dur >= 15) {
+                                  setQuickExtraEnd(calculateEndTime(e.target.value, dur));
+                                }
+                                setQuickExtraError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#292626]">
+                              Jam Selesai
+                            </label>
+                            <input
+                              type="time"
+                              value={quickExtraEnd}
+                              onChange={(e) => {
+                                setQuickExtraEnd(e.target.value);
+                                setQuickExtraError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleSubmitQuickExtra(session)}
+                              className="w-full rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                            >
+                              Simpan Tanggal
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expandable Occurrences Section ("Lihat Pertemuan") */}
+                    {isExpanded && isRecurring && (
+                      <div
+                        data-testid={`occurrences-drawer-${session.id}`}
+                        className="mt-4 border-t border-[#C8BBAA] pt-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-[#315C46]">
+                            Daftar Pertemuan Mendatang (90 hari ke depan & Penyesuaian)
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => openQuickExtraPicker(session)}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#8F2945] hover:underline"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Tambah Tanggal Ekstra</span>
+                          </button>
+                        </div>
+
+                        {!session.isActive && (
+                          <div className="rounded-xl border border-[#C65D78]/60 bg-[#F7E2E7]/60 px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]">
+                            Jadwal ini sedang dijeda (Libur) sehingga tidak tampil di kalender
+                            hingga diaktifkan kembali.
+                          </div>
+                        )}
+
+                        {managedOccurrences.length === 0 ? (
+                          <p className="text-xs text-[#625C58]">
+                            Tidak ada pertemuan terjadwal dalam 90 hari ke depan.
                           </p>
                         ) : (
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                            {previewOccurrences.map((occ) => (
-                              <div
-                                key={occ.occurrenceKey}
-                                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                                  occ.isCancelled
-                                    ? 'border-[#E3C0BD] bg-[#F0D9D7]/40 text-[#923D52]'
-                                    : 'border-[#E6D9C8] bg-[#FAF8F6] text-[#45363A]'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <p className="font-bold truncate">
-                                    {formatDisplayDate(occ.date)}
-                                  </p>
-                                  <p className="text-[11px] tabular-nums opacity-85">
-                                    {occ.startTime}–{occ.endTime}
-                                    {occ.isCancelled ? ' · Cancelled' : ''}
-                                  </p>
-                                </div>
-                                {!occ.isCancelled && (
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => onCancelSingleOccurrence(session.id, occ.date)}
-                                      title="Cancel only this occurrence"
-                                      className="rounded px-1.5 py-0.5 text-[11px] font-bold text-[#923D52] hover:bg-[#F0D9D7]"
-                                    >
-                                      Cancel
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onDeleteSingleOccurrence(session.id, occ.date)}
-                                      title="Remove occurrence"
-                                      className="rounded p-1 text-[#897A76] hover:text-[#923D52]"
-                                    >
-                                      <X className="h-3 w-3" aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
+                          <div className="space-y-2">
+                            {managedOccurrences.map((occ) => renderOccurrenceRow(session, occ))}
                           </div>
                         )}
                       </div>
                     )}
-                  </div>
+                  </article>
                 );
               })
             )}
@@ -673,166 +1236,134 @@ export function ManageSessionsView({
         </section>
       )}
 
-      {/* Full Edit Modal */}
+      {/* Simplified Full Edit Modal with Section 1 (Default Schedule) + Section 2 (Individual Date Adjustments) */}
       {editingSession && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-session-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#45363A]/45 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/55 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-xl rounded-2xl border border-[#E6D9C8] bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between gap-4 border-b border-[#E6D9C8] pb-4">
-              <h2 id="edit-session-title" className="font-display text-2xl text-[#45363A]">
-                Edit {editingSession.sessionType === 'recurring' ? 'Recurring Series' : 'Session'}
-              </h2>
+          <div className="w-full max-w-3xl rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-4 border-b border-[#C8BBAA] pb-4">
+              <div>
+                <p className="text-xs font-semibold text-[#8F2945]">
+                  {editingSession.sessionType === 'recurring' ? 'Jadwal Rutin' : 'Sesi Sekali'}
+                </p>
+                <h2 id="edit-session-title" className="text-2xl font-bold text-[#292626]">
+                  Edit Jadwal: {editingSession.studentName}
+                </h2>
+              </div>
               <button
                 type="button"
-                aria-label="Close edit modal"
-                onClick={() => setEditingSession(null)}
-                className="rounded-lg p-1.5 text-[#897A76] hover:bg-[#F0D9D7]/60 hover:text-[#923D52]"
+                aria-label="Tutup modal edit"
+                onClick={() => setEditingSessionId(null)}
+                className="rounded-lg p-1.5 text-[#625C58] hover:bg-[#F7E2E7] hover:text-[#8F2945]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} noValidate className="mt-4 space-y-4">
+            <form onSubmit={handleSaveEdit} noValidate className="mt-5 space-y-6">
               {editConflict?.hasConflict && editConflict.conflictingOccurrence && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[#D99AA5] bg-[#F0D9D7]/70 p-3.5 text-xs text-[#45363A]"
+                  className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-3.5 text-xs text-[#292626]"
                 >
-                  <p className="font-bold text-[#923D52]">{editConflict.title}</p>
-                  <p className="mt-1">{editConflict.message}</p>
+                  <p className="font-bold text-[#8F2945]">{editConflict.title}</p>
+                  <p className="mt-1 font-medium">{editConflict.message}</p>
                 </div>
               )}
 
-              <div className="flex items-center justify-between rounded-xl border border-[#E6D9C8] bg-[#FAF8F6] px-3.5 py-2.5">
+              {/* Active / Pause Banner */}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] px-4 py-3">
                 <div>
-                  <p className="text-xs font-bold text-[#45363A]">Active Status</p>
-                  <p className="text-[11px] text-[#897A76]">
-                    Pause when student is on holiday without deleting history
+                  <p className="text-xs font-bold text-[#292626]">Status Jadwal</p>
+                  <p className="text-xs text-[#625C58]">
+                    {editIsActive
+                      ? 'Aktif — tampil di kalender dan dicek bentroknya.'
+                      : 'Dijeda (Libur) — riwayat tetap tersimpan namun tidak tampil di kalender.'}
                   </p>
                 </div>
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={editIsActive}
-                  aria-label="Active status in edit modal"
                   onClick={() => {
                     setEditIsActive((p) => !p);
                     setEditConflict(null);
                   }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors duration-100 ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors shrink-0 ${
                     editIsActive
-                      ? 'border-[#405C48] bg-[#405C48]'
-                      : 'border-[#DDD0BE] bg-[#E9E5DF]'
+                      ? 'bg-[#315C46] text-white hover:bg-[#264836]'
+                      : 'bg-[#8F2945] text-white hover:bg-[#762038]'
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform duration-100 ${
-                      editIsActive ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
+                  {editIsActive ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Aktif (Klik untuk Jeda)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Dijeda (Klik untuk Aktifkan)</span>
+                    </>
+                  )}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="edit-student" className="block text-xs font-bold text-[#45363A]">
-                    Student Name
-                  </label>
-                  <input
-                    id="edit-student"
-                    type="text"
-                    value={editStudentName}
-                    onChange={(e) => setEditStudentName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                  {editErrors.studentName && (
-                    <p className="mt-1 text-xs text-[#923D52]">{editErrors.studentName}</p>
-                  )}
-                </div>
+              {/* Section 1: Pengaturan Jadwal Default */}
+              <div className="space-y-4">
+                <h3 className="text-base font-semibold text-[#292626]">
+                  Pengaturan Jadwal Default
+                </h3>
 
-                <div>
-                  <label htmlFor="edit-institution" className="block text-xs font-bold text-[#45363A]">
-                    Institution Name
-                  </label>
-                  <input
-                    id="edit-institution"
-                    type="text"
-                    value={editInstitutionName}
-                    onChange={(e) => setEditInstitutionName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                  {editErrors.institutionName && (
-                    <p className="mt-1 text-xs text-[#923D52]">{editErrors.institutionName}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="edit-date" className="block text-xs font-bold text-[#45363A]">
-                    {editSessionType === 'recurring' ? 'Start Date' : 'Date'}
-                  </label>
-                  <input
-                    id="edit-date"
-                    type="date"
-                    value={editDate}
-                    onChange={(e) => {
-                      setEditDate(e.target.value);
-                      setEditConflict(null);
-                    }}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm tabular-nums text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="edit-start" className="block text-xs font-bold text-[#45363A]">
-                    Start Time
-                  </label>
-                  <input
-                    id="edit-start"
-                    type="time"
-                    value={editStartTime}
-                    onChange={(e) => {
-                      setEditStartTime(e.target.value);
-                      setEditConflict(null);
-                      if (editDurationPreset !== 'custom') {
-                        setEditEndTime(calculateEndTime(e.target.value, Number(editDurationPreset)));
-                      }
-                    }}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm tabular-nums text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="edit-end" className="block text-xs font-bold text-[#45363A]">
-                    End Time
-                  </label>
-                  <input
-                    id="edit-end"
-                    type="time"
-                    value={editEndTime}
-                    onChange={(e) => {
-                      setEditEndTime(e.target.value);
-                      setEditConflict(null);
-                      const diff = calculateDurationMinutes(editStartTime, e.target.value);
-                      setEditDurationPreset(diff > 0 ? detectDurationPreset(diff) : 'custom');
-                    }}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm tabular-nums text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                  {editErrors.endTime && (
-                    <p className="mt-1 text-xs text-[#923D52]">{editErrors.endTime}</p>
-                  )}
-                </div>
-              </div>
-
-              {editSessionType === 'recurring' && (
-                <div className="space-y-3 rounded-xl border border-[#C7D3B7] bg-[#E3E9D9]/35 p-3.5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <span className="block text-xs font-bold text-[#45363A]">Teaching Days</span>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <label htmlFor="edit-student" className="block text-xs font-medium text-[#292626]">
+                      Nama Siswa *
+                    </label>
+                    <input
+                      id="edit-student"
+                      type="text"
+                      value={editStudentName}
+                      onChange={(e) => setEditStudentName(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                    {editErrors.studentName && (
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                        {editErrors.studentName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="edit-institution"
+                      className="block text-xs font-medium text-[#292626]"
+                    >
+                      Nama Lembaga *
+                    </label>
+                    <input
+                      id="edit-institution"
+                      type="text"
+                      value={editInstitutionName}
+                      onChange={(e) => setEditInstitutionName(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                    {editErrors.institutionName && (
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                        {editErrors.institutionName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {editSessionType === 'recurring' && (
+                  <div>
+                    <span className="block text-xs font-medium text-[#292626]">
+                      Hari Mengajar Default *
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
                       {DAYS_OF_WEEK.map((d) => {
                         const selected = editDaysOfWeek.includes(d);
                         return (
@@ -847,100 +1378,335 @@ export function ManageSessionsView({
                                   : DAYS_OF_WEEK.filter((x) => [...prev, d].includes(x)),
                               );
                             }}
-                            className={`rounded-md border px-2.5 py-1 text-xs font-bold ${
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                               selected
-                                ? 'border-[#405C48] bg-[#405C48] text-white'
-                                : 'border-[#DDD0BE] bg-white text-[#45363A]'
+                                ? 'border-[#315C46] bg-[#315C46] text-white'
+                                : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#315C46]'
                             }`}
                           >
-                            {DAY_SHORT_EN[d]}
+                            {DAY_SHORT_ID[d]}
                           </button>
                         );
                       })}
                     </div>
                     {editErrors.daysOfWeek && (
-                      <p className="mt-1 text-xs text-[#923D52]">{editErrors.daysOfWeek}</p>
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                        {editErrors.daysOfWeek}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="edit-date" className="block text-xs font-medium text-[#292626]">
+                      {editSessionType === 'recurring' ? 'Tanggal Mulai Seri' : 'Tanggal Sesi'}
+                    </label>
+                    <input
+                      id="edit-date"
+                      type="date"
+                      value={editDate}
+                      onChange={(e) => {
+                        setEditDate(e.target.value);
+                        setEditConflict(null);
+                      }}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-start" className="block text-xs font-medium text-[#292626]">
+                      {editSessionType === 'recurring' ? 'Jam Mulai Default' : 'Jam Mulai'}
+                    </label>
+                    <input
+                      id="edit-start"
+                      type="time"
+                      value={editStartTime}
+                      onChange={(e) => {
+                        setEditStartTime(e.target.value);
+                        setEditConflict(null);
+                        if (editDurationPreset !== 'custom') {
+                          setEditEndTime(calculateEndTime(e.target.value, Number(editDurationPreset)));
+                        }
+                      }}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-end" className="block text-xs font-medium text-[#292626]">
+                      {editSessionType === 'recurring' ? 'Jam Selesai Default' : 'Jam Selesai'}
+                    </label>
+                    <input
+                      id="edit-end"
+                      type="time"
+                      value={editEndTime}
+                      onChange={(e) => {
+                        setEditEndTime(e.target.value);
+                        setEditConflict(null);
+                        const diff = calculateDurationMinutes(editStartTime, e.target.value);
+                        setEditDurationPreset(diff > 0 ? detectDurationPreset(diff) : 'custom');
+                      }}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                    {editErrors.endTime && (
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                        {editErrors.endTime}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {editSessionType === 'recurring' && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="edit-interval" className="block text-xs font-medium text-[#292626]">
+                        Interval Pengulangan (Minggu)
+                      </label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <input
+                          id="edit-interval"
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={editIntervalWeeks}
+                          onChange={(e) => setEditIntervalWeeks(Number(e.target.value) || 1)}
+                          className="w-24 rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                        />
+                        <span className="text-xs text-[#625C58]">
+                          {editIntervalWeeks <= 1
+                            ? 'Setiap minggu'
+                            : `Setiap ${editIntervalWeeks} minggu sekali`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="edit-end-date" className="block text-xs font-medium text-[#292626]">
+                        Tanggal Berakhir (opsional)
+                      </label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <input
+                          id="edit-end-date"
+                          type="date"
+                          value={editHasEndDate ? editEndDate : ''}
+                          onChange={(e) => {
+                            setEditHasEndDate(Boolean(e.target.value));
+                            setEditEndDate(e.target.value);
+                          }}
+                          className="w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                        />
+                        {editHasEndDate && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditHasEndDate(false);
+                              setEditEndDate('');
+                            }}
+                            className="rounded-lg border border-[#C8BBAA] px-2.5 py-2 text-xs font-semibold text-[#625C58] hover:text-[#8F2945] whitespace-nowrap"
+                          >
+                            Berlanjut
+                          </button>
+                        )}
+                      </div>
+                      {editErrors.endDate && (
+                        <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                          {editErrors.endDate}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="edit-price" className="block text-xs font-medium text-[#292626]">
+                      Tarif Mengajar (Rp, opsional)
+                    </label>
+                    <input
+                      id="edit-price"
+                      type="text"
+                      inputMode="numeric"
+                      value={editPriceInput}
+                      onChange={(e) => setEditPriceInput(e.target.value)}
+                      placeholder="150000"
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
+                    {editErrors.price && (
+                      <p className="mt-1 text-xs font-medium text-[#8F2945]">{editErrors.price}</p>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[#45363A]">
-                        Interval (Weeks)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        value={editIntervalWeeks}
-                        onChange={(e) => setEditIntervalWeeks(Number(e.target.value) || 1)}
-                        className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-1.5 text-sm tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[#45363A]">
-                        End Date (optional)
-                      </label>
-                      <input
-                        type="date"
-                        value={editHasEndDate ? editEndDate : ''}
-                        onChange={(e) => {
-                          setEditHasEndDate(Boolean(e.target.value));
-                          setEditEndDate(e.target.value);
-                        }}
-                        className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-1.5 text-sm tabular-nums"
-                      />
-                    </div>
+                  <div>
+                    <label htmlFor="edit-notes" className="block text-xs font-medium text-[#292626]">
+                      Catatan (opsional)
+                    </label>
+                    <input
+                      id="edit-notes"
+                      type="text"
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                    />
                   </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="edit-price" className="block text-xs font-bold text-[#45363A]">
-                    Teaching Fee (Rp, optional)
-                  </label>
-                  <input
-                    id="edit-price"
-                    type="text"
-                    inputMode="numeric"
-                    value={editPriceInput}
-                    onChange={(e) => setEditPriceInput(e.target.value)}
-                    placeholder="150000"
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm tabular-nums text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
-                  {editErrors.price && (
-                    <p className="mt-1 text-xs text-[#923D52]">{editErrors.price}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="edit-notes" className="block text-xs font-bold text-[#45363A]">
-                    Notes (optional)
-                  </label>
-                  <input
-                    id="edit-notes"
-                    type="text"
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm text-[#45363A] focus:border-[#923D52] focus:outline-none"
-                  />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6D9C8] pt-4">
+              {/* Section 2: Tambah Tanggal Custom (only custom adder + user-added custom dates, no auto-generated list) */}
+              {editingSession.sessionType === 'recurring' && (
+                <div
+                  data-testid="custom-extra-dates-section"
+                  className="space-y-3 border-t border-[#C8BBAA] pt-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-semibold text-[#315C46]">
+                        Tanggal Tambahan Custom
+                      </h3>
+                      <p className="text-xs text-[#625C58]">
+                        Tambahkan jadwal di tanggal tertentu secara custom tanpa mengubah pola rutin.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalExtraOpen((p) => !p);
+                        setModalExtraStart(editStartTime);
+                        setModalExtraEnd(editEndTime);
+                        setModalAdjError(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3.5 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32] shrink-0"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tambah Tanggal</span>
+                    </button>
+                  </div>
+
+                  {modalAdjError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]"
+                    >
+                      {modalAdjError}
+                    </div>
+                  )}
+
+                  {modalAdjSuccess && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-[#315C46] bg-[#E0ECE5] px-3.5 py-2.5 text-xs font-semibold text-[#1F4230]"
+                    >
+                      {modalAdjSuccess}
+                    </div>
+                  )}
+
+                  {modalExtraOpen && (
+                    <div className="rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/70 p-4 space-y-3">
+                      <p className="text-xs font-semibold text-[#292626]">
+                        Pilih tanggal custom (otomatis menyalin jam default {editStartTime}–
+                        {editEndTime})
+                      </p>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#292626]">
+                            Tanggal *
+                          </label>
+                          <input
+                            type="date"
+                            value={modalExtraDate}
+                            onChange={(e) => {
+                              setModalExtraDate(e.target.value);
+                              setModalAdjError(null);
+                            }}
+                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#292626]">
+                            Jam Mulai
+                          </label>
+                          <input
+                            type="time"
+                            value={modalExtraStart}
+                            onChange={(e) => {
+                              const dur = calculateDurationMinutes(modalExtraStart, modalExtraEnd);
+                              setModalExtraStart(e.target.value);
+                              if (dur >= 15) {
+                                setModalExtraEnd(calculateEndTime(e.target.value, dur));
+                              }
+                              setModalAdjError(null);
+                            }}
+                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#292626]">
+                            Jam Selesai
+                          </label>
+                          <input
+                            type="time"
+                            value={modalExtraEnd}
+                            onChange={(e) => {
+                              setModalExtraEnd(e.target.value);
+                              setModalAdjError(null);
+                            }}
+                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalAdjError(null);
+                            setModalAdjSuccess(null);
+                            const res = onAddExtraDate(editingSession.id, {
+                              date: modalExtraDate,
+                              startTime: modalExtraStart,
+                              endTime: modalExtraEnd,
+                            });
+                            if (!res.ok) {
+                              setModalAdjError(
+                                `${res.errorTitle ?? 'Gagal'}: ${res.errorMessage ?? ''}`.trim(),
+                              );
+                              return;
+                            }
+                            setModalExtraOpen(false);
+                            setModalAdjSuccess(
+                              `Tanggal tambahan ${formatDisplayDate(modalExtraDate)} (${modalExtraStart}–${modalExtraEnd}) ditambahkan.`,
+                            );
+                          }}
+                          className="rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                        >
+                          Tambahkan
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(editingSession.extraDates ?? []).filter((e) => !e.cancelled).length > 0 && (
+                    <div className="space-y-2">
+                      {(editingSession.extraDates ?? [])
+                        .filter((e) => !e.cancelled)
+                        .map((extra) => {
+                          const occ = buildOccurrenceForDate(editingSession, extra.date);
+                          if (!occ) return null;
+                          return renderOccurrenceRow(editingSession, occ);
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-[#C8BBAA] pt-4">
                 <button
                   type="button"
-                  onClick={() => setEditingSession(null)}
-                  className="rounded-lg border border-[#DDD0BE] bg-white px-4 py-2 text-xs font-bold text-[#45363A]"
+                  onClick={() => setEditingSessionId(null)}
+                  className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#292626] hover:bg-[#F4EFE6]"
                 >
-                  Cancel
+                  Tutup
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#923D52] px-4 py-2 text-xs font-bold text-white hover:bg-[#7D3245]"
+                  className="rounded-lg bg-[#8F2945] px-5 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
                 >
-                  Save Changes
+                  Simpan Perubahan
                 </button>
               </div>
             </form>
@@ -954,24 +1720,24 @@ export function ManageSessionsView({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-session-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#45363A]/45 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/55 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#E6D9C8] bg-white p-6 shadow-xl">
-            <h2 id="delete-session-title" className="font-display text-xl text-[#45363A]">
-              Delete {deletingSession.sessionType === 'recurring' ? 'Recurring Series?' : 'Session?'}
+          <div className="w-full max-w-sm rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl">
+            <h2 id="delete-session-title" className="text-xl font-bold text-[#292626]">
+              Hapus {deletingSession.sessionType === 'recurring' ? 'Seri Rutin?' : 'Sesi?'}
             </h2>
-            <p className="mt-2 text-sm text-[#897A76]">
-              This will permanently remove{' '}
-              <strong className="text-[#45363A]">{deletingSession.studentName}</strong> (
+            <p className="mt-2 text-sm text-[#625C58]">
+              Jadwal ini akan dihapus secara permanen untuk{' '}
+              <strong className="text-[#292626]">{deletingSession.studentName}</strong> (
               {deletingSession.institutionName}).
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletingSession(null)}
-                className="rounded-lg border border-[#DDD0BE] bg-white px-4 py-2 text-xs font-bold text-[#45363A]"
+                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#292626]"
               >
-                Cancel
+                Batal
               </button>
               <button
                 type="button"
@@ -980,11 +1746,11 @@ export function ManageSessionsView({
                   const name = deletingSession.studentName;
                   onDeleteSession(id);
                   setDeletingSession(null);
-                  setStatusNotice(`Deleted schedule for ${name}.`);
+                  setStatusNotice(`Jadwal ${name} dihapus.`);
                 }}
-                className="rounded-lg bg-[#923D52] px-4 py-2 text-xs font-bold text-white hover:bg-[#7D3245]"
+                className="rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
               >
-                Yes, Delete
+                Ya, Hapus
               </button>
             </div>
           </div>

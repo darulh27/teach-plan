@@ -15,32 +15,32 @@ export function Navbar({
   institutionCount,
 }: NavbarProps) {
   const navItems: Array<{ id: AppView; label: string; count?: number }> = [
-    { id: 'my-calendar', label: 'My Calendar' },
-    { id: 'add-session', label: 'Add Session' },
+    { id: 'my-calendar', label: 'Kalender Saya' },
+    { id: 'add-session', label: 'Tambah Sesi' },
     {
       id: 'manage-sessions',
-      label: 'Manage Sessions',
+      label: 'Kelola Jadwal',
       count: totalSessions > 0 ? totalSessions : undefined,
     },
     {
       id: 'institutions',
-      label: 'Institutions',
+      label: 'Lembaga',
       count: institutionCount > 0 ? institutionCount : undefined,
     },
   ];
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#E6D9C8] bg-white/95 backdrop-blur-sm">
+    <header className="no-print sticky top-0 z-30 border-b border-[#C8BBAA] bg-[#FFFDF8]/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:gap-8 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
           onClick={() => onNavigate('my-calendar')}
-          className="flex items-center gap-2.5 text-left font-display text-xl tracking-tight text-[#45363A] transition-colors hover:text-[#923D52] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#923D52] whitespace-nowrap shrink-0 sm:text-2xl"
+          className="flex items-center gap-2.5 text-left text-lg font-bold tracking-tight text-[#292626] transition-colors hover:text-[#8F2945] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:text-xl"
         >
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E3C0BD] bg-[#F0D9D7]/70 text-[#923D52]"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C65D78] bg-[#F7E2E7] text-[#8F2945]"
           >
             <Calendar className="h-4 w-4" />
           </span>
@@ -48,7 +48,7 @@ export function Navbar({
         </button>
 
         {/* Zone 2: Clean single-line text navigation links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
+        <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
             const isActive = activeView === item.id;
             return (
@@ -57,22 +57,22 @@ export function Navbar({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative py-1.5 text-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#923D52] ${
+                className={`relative py-1.5 text-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8F2945] ${
                   isActive
-                    ? 'font-bold text-[#923D52]'
-                    : 'font-semibold text-[#897A76] hover:text-[#45363A]'
+                    ? 'font-bold text-[#8F2945]'
+                    : 'font-semibold text-[#625C58] hover:text-[#292626]'
                 }`}
               >
                 <span>{item.label}</span>
                 {item.count !== undefined && (
-                  <span className="ml-1.5 text-xs font-normal tabular-nums text-[#897A76]">
+                  <span className="ml-1.5 text-xs font-medium tabular-nums text-[#625C58]">
                     ({item.count})
                   </span>
                 )}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[14px] h-[2px] bg-[#923D52]"
+                    className="absolute inset-x-0 -bottom-[14px] h-[2.5px] bg-[#8F2945]"
                   />
                 )}
               </button>
@@ -86,19 +86,19 @@ export function Navbar({
             <button
               type="button"
               onClick={() => onNavigate('my-calendar')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD0BE] bg-white px-3.5 py-2 text-xs font-bold text-[#45363A] transition-colors hover:border-[#923D52]/40 hover:bg-[#F0D9D7]/40 hover:text-[#923D52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#923D52] whitespace-nowrap shrink-0 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-3.5 py-2 text-xs font-semibold text-[#292626] transition-colors hover:border-[#8F2945] hover:bg-[#F7E2E7] hover:text-[#8F2945] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:text-sm"
             >
-              <Calendar className="h-4 w-4 text-[#923D52]" aria-hidden="true" />
-              <span>View Calendar</span>
+              <Calendar className="h-4 w-4 text-[#8F2945]" aria-hidden="true" />
+              <span>Lihat Kalender</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onNavigate('add-session')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#923D52] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#7D3245] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#923D52] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Add Session</span>
+              <span>Tambah Sesi</span>
             </button>
           )}
         </div>
@@ -106,8 +106,8 @@ export function Navbar({
 
       {/* Compact mobile navigation strip */}
       <nav
-        aria-label="Mobile navigation"
-        className="grid md:hidden grid-cols-4 border-t border-[#E6D9C8] bg-white"
+        aria-label="Navigasi seluler"
+        className="grid md:hidden grid-cols-4 border-t border-[#C8BBAA] bg-[#FFFDF8]"
       >
         {navItems.map((item) => {
           const isActive = activeView === item.id;
@@ -119,8 +119,8 @@ export function Navbar({
               aria-current={isActive ? 'page' : undefined}
               className={`flex items-center justify-center gap-1 px-1 py-2.5 text-[11px] whitespace-nowrap border-b-2 transition-colors ${
                 isActive
-                  ? 'border-[#923D52] text-[#923D52] font-bold'
-                  : 'border-transparent text-[#897A76] font-semibold'
+                  ? 'border-[#8F2945] text-[#8F2945] font-bold'
+                  : 'border-transparent text-[#625C58] font-medium'
               }`}
             >
               <span className="truncate">{item.label}</span>

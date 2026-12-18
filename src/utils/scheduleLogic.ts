@@ -4,6 +4,7 @@ import {
   DAYS_OF_WEEK,
   DayOfWeek,
   DurationPreset,
+  ExtraDateEntry,
   InstitutionColorPresetId,
   InstitutionColorTheme,
   InstitutionProfile,
@@ -22,51 +23,51 @@ const MS_PER_DAY = 86_400_000;
 export const INSTITUTION_COLOR_THEMES: Record<InstitutionColorPresetId, InstitutionColorTheme> = {
   'institution-a': {
     id: 'institution-a',
-    label: 'Vintage Burgundy & Blush',
-    bgHex: '#F0D9D7',
-    textHex: '#923D52',
-    borderHex: '#E3C0BD',
-    swatchHex: '#923D52',
+    label: 'Burgundi Klasik',
+    bgHex: '#F7E2E7',
+    textHex: '#6E1B31',
+    borderHex: '#C65D78',
+    swatchHex: '#8F2945',
   },
   'institution-b': {
     id: 'institution-b',
-    label: 'Sage & Forest Green',
-    bgHex: '#E3E9D9',
-    textHex: '#405C48',
-    borderHex: '#C7D3B7',
-    swatchHex: '#405C48',
+    label: 'Hijau Hutan Tegas',
+    bgHex: '#E0ECE5',
+    textHex: '#1F4230',
+    borderHex: '#315C46',
+    swatchHex: '#315C46',
   },
   'institution-c': {
     id: 'institution-c',
-    label: 'Antique Gold & Oat',
-    bgHex: '#F3E8CF',
-    textHex: '#80633A',
-    borderHex: '#E2CEA4',
-    swatchHex: '#C4A36A',
+    label: 'Mustard Emas',
+    bgHex: '#FAF0D2',
+    textHex: '#6B4907',
+    borderHex: '#E0AD42',
+    swatchHex: '#E0AD42',
   },
   'private-tutoring': {
     id: 'private-tutoring',
-    label: 'Muted Lavender & Plum',
-    bgHex: '#E9DFF0',
-    textHex: '#68517B',
-    borderHex: '#D5C5E2',
-    swatchHex: '#68517B',
+    label: 'Plum Kontras',
+    bgHex: '#EDE2F4',
+    textHex: '#4B2B63',
+    borderHex: '#8D69A8',
+    swatchHex: '#684187',
   },
   'other-sessions': {
     id: 'other-sessions',
-    label: 'Warm Linen & Taupe',
-    bgHex: '#E9E5DF',
-    textHex: '#655B54',
-    borderHex: '#D6CFC6',
-    swatchHex: '#897A76',
+    label: 'Taupe Hangat',
+    bgHex: '#EAE4DC',
+    textHex: '#292626',
+    borderHex: '#9D8F7F',
+    swatchHex: '#625C58',
   },
   'dusty-rose': {
     id: 'dusty-rose',
-    label: 'Dusty Rose & Mauve',
-    bgHex: '#F6E2E5',
-    textHex: '#8B3E52',
-    borderHex: '#E5BFC6',
-    swatchHex: '#D99AA5',
+    label: 'Mawar Tegas',
+    bgHex: '#FAE4EA',
+    textHex: '#7A253C',
+    borderHex: '#C65D78',
+    swatchHex: '#C65D78',
   },
 };
 
@@ -79,19 +80,34 @@ export const INSTITUTION_PRESET_ORDER: InstitutionColorPresetId[] = [
   'dusty-rose',
 ];
 
-export const MONTH_NAMES_EN = [
-  'January',
-  'February',
-  'March',
+export const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
   'April',
-  'May',
-  'June',
-  'July',
-  'August',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
   'September',
-  'October',
+  'Oktober',
   'November',
-  'December',
+  'Desember',
+] as const;
+
+const MONTH_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ] as const;
 
 // ==================== DATE & TIME HELPERS ====================
@@ -218,14 +234,14 @@ export function buildMonthCalendarGrid(year: number, month1To12: number): Array<
 export function formatDisplayDate(dateStr: string): string {
   const parts = parseDateParts(dateStr);
   if (!parts) return dateStr;
-  const monthShort = MONTH_NAMES_EN[parts.month - 1]?.slice(0, 3) ?? '';
-  const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const monthShort = MONTH_SHORT_ID[parts.month - 1] ?? '';
+  const dayNamesId = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   const dowIdx = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
-  return `${dayNamesEn[dowIdx]}, ${monthShort} ${parts.day}, ${parts.year}`;
+  return `${dayNamesId[dowIdx]}, ${parts.day} ${monthShort} ${parts.year}`;
 }
 
 export function formatMonthYearTitle(year: number, month1To12: number): string {
-  const name = MONTH_NAMES_EN[month1To12 - 1] ?? '';
+  const name = MONTH_NAMES_ID[month1To12 - 1] ?? '';
   return `${name} ${year}`;
 }
 
@@ -271,13 +287,13 @@ export function detectDurationPreset(durationMinutes: number): DurationPreset {
 }
 
 export function formatDurationLabel(durationMinutes: number): string {
-  if (durationMinutes <= 0) return '0 min';
+  if (durationMinutes <= 0) return '0 mnt';
   const hours = Math.floor(durationMinutes / 60);
   const mins = durationMinutes % 60;
-  if (hours === 0) return `${mins}m`;
-  if (mins === 0) return hours === 1 ? '1 hr' : `${hours} hrs`;
-  if (mins === 30) return `${hours}.5 hrs`;
-  return `${hours}h ${mins}m`;
+  if (hours === 0) return `${mins} mnt`;
+  if (mins === 0) return `${hours} jam`;
+  if (mins === 30) return `${hours},5 jam`;
+  return `${hours}j ${mins}m`;
 }
 
 export function formatRupiah(amount: number): string {
@@ -297,54 +313,54 @@ export function validateSessionInput(input: SessionDraftInput): ValidationResult
   const errors: ValidationResult['errors'] = {};
 
   if (!input.studentName.trim()) {
-    errors.studentName = 'Student name is required.';
+    errors.studentName = 'Nama siswa wajib diisi.';
   }
 
   if (!input.institutionName.trim()) {
-    errors.institutionName = 'Institution name is required.';
+    errors.institutionName = 'Nama lembaga wajib diisi.';
   }
 
   if (!isValidDateString(input.date)) {
-    errors.date = 'Please select a valid date.';
+    errors.date = 'Pilih tanggal yang valid.';
   }
 
   if (!isValidTimeString(input.startTime)) {
-    errors.startTime = 'Enter a valid start time.';
+    errors.startTime = 'Masukkan jam mulai yang valid.';
   }
 
   if (!isValidTimeString(input.endTime)) {
-    errors.endTime = 'Enter a valid end time.';
+    errors.endTime = 'Masukkan jam selesai yang valid.';
   }
 
   if (isValidTimeString(input.startTime) && isValidTimeString(input.endTime)) {
     const startMins = timeToMinutes(input.startTime);
     const endMins = timeToMinutes(input.endTime);
     if (endMins <= startMins) {
-      errors.endTime = 'End time must be after start time.';
+      errors.endTime = 'Jam selesai harus setelah jam mulai.';
     } else if (endMins - startMins < 15) {
-      errors.endTime = 'Minimum session duration is 15 minutes.';
+      errors.endTime = 'Durasi sesi minimal 15 menit.';
     }
   }
 
   if (input.sessionType === 'recurring') {
     if (!input.daysOfWeek || input.daysOfWeek.length === 0) {
-      errors.daysOfWeek = 'Select at least one teaching day for recurring sessions.';
+      errors.daysOfWeek = 'Pilih minimal satu hari mengajar untuk sesi rutin.';
     }
     if (!Number.isFinite(input.intervalWeeks) || input.intervalWeeks < 1 || input.intervalWeeks > 12) {
-      errors.intervalWeeks = 'Recurrence interval must be between 1 and 12 weeks.';
+      errors.intervalWeeks = 'Interval pengulangan harus antara 1 hingga 12 minggu.';
     }
     if (input.hasEndDate) {
       if (!input.endDate || !isValidDateString(input.endDate)) {
-        errors.endDate = 'Select a valid end date.';
+        errors.endDate = 'Pilih tanggal berakhir yang valid.';
       } else if (isValidDateString(input.date) && input.endDate < input.date) {
-        errors.endDate = 'End date cannot be earlier than start date.';
+        errors.endDate = 'Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.';
       }
     }
   }
 
   if (input.price !== undefined) {
     if (!Number.isFinite(input.price) || input.price < 0) {
-      errors.price = 'Teaching fee cannot be negative.';
+      errors.price = 'Tarif mengajar tidak boleh negatif.';
     }
   }
 
@@ -356,7 +372,10 @@ export function validateSessionInput(input: SessionDraftInput): ValidationResult
 
 // ==================== RECURRENCE & OCCURRENCE EXPANSION ====================
 
-export function doesSessionOccurOnDate(session: CalendarSession, targetDate: string): boolean {
+export function doesSessionMatchRegularPattern(
+  session: CalendarSession,
+  targetDate: string,
+): boolean {
   if (!isValidDateString(targetDate) || !isValidDateString(session.date)) {
     return false;
   }
@@ -393,6 +412,21 @@ export function doesSessionOccurOnDate(session: CalendarSession, targetDate: str
   return diffWeeks >= 0 && diffWeeks % interval === 0;
 }
 
+export function doesSessionOccurOnDate(session: CalendarSession, targetDate: string): boolean {
+  if (!isValidDateString(targetDate) || !isValidDateString(session.date)) {
+    return false;
+  }
+
+  if (
+    session.sessionType === 'recurring' &&
+    session.extraDates?.some((entry) => entry.date === targetDate)
+  ) {
+    return true;
+  }
+
+  return doesSessionMatchRegularPattern(session, targetDate);
+}
+
 export function buildOccurrenceForDate(
   session: CalendarSession,
   date: string,
@@ -401,7 +435,48 @@ export function buildOccurrenceForDate(
     nowTime: toLocalTimeString(),
   },
 ): MaterializedOccurrence | null {
-  if (!doesSessionOccurOnDate(session, date)) {
+  if (!isValidDateString(date)) {
+    return null;
+  }
+
+  if (session.sessionType === 'recurring') {
+    const extra = session.extraDates?.find((e) => e.date === date);
+    if (extra) {
+      const durationMinutes =
+        extra.durationMinutes > 0
+          ? extra.durationMinutes
+          : calculateDurationMinutes(extra.startTime, extra.endTime);
+      const isCancelled = Boolean(session.isCancelled || extra.cancelled);
+      const isCompleted =
+        !isCancelled &&
+        (date < referenceNow.todayDate ||
+          (date === referenceNow.todayDate && extra.endTime <= referenceNow.nowTime));
+
+      return {
+        occurrenceKey: `${session.id}__${date}`,
+        sessionId: session.id,
+        date,
+        dayOfWeek: getDayOfWeekFromDate(date),
+        studentName: extra.studentName ?? session.studentName,
+        institutionName: extra.institutionName ?? session.institutionName,
+        sessionType: session.sessionType,
+        occurrenceKind: extra.kind,
+        movedFromDate: extra.movedFromDate,
+        startTime: extra.startTime,
+        endTime: extra.endTime,
+        durationMinutes,
+        price: extra.price !== undefined ? extra.price : session.price,
+        notes: extra.notes !== undefined ? extra.notes : session.notes,
+        isActive: session.isActive,
+        isCancelled,
+        isOverridden: true,
+        isCompleted,
+        sourceSession: session,
+      };
+    }
+  }
+
+  if (!doesSessionMatchRegularPattern(session, date)) {
     return null;
   }
 
@@ -410,7 +485,7 @@ export function buildOccurrenceForDate(
   const endTime = override?.endTime ?? session.endTime;
   const durationMinutes =
     override?.durationMinutes ?? calculateDurationMinutes(startTime, endTime);
-  const isCancelled = Boolean(session.isCancelled || override?.cancelled || !session.isActive);
+  const isCancelled = Boolean(session.isCancelled || override?.cancelled);
   const isCompleted =
     !isCancelled &&
     (date < referenceNow.todayDate ||
@@ -424,6 +499,7 @@ export function buildOccurrenceForDate(
     studentName: override?.studentName ?? session.studentName,
     institutionName: override?.institutionName ?? session.institutionName,
     sessionType: session.sessionType,
+    occurrenceKind: 'regular',
     startTime,
     endTime,
     durationMinutes,
@@ -475,22 +551,37 @@ export function expandSessionsInRange(
       continue;
     }
 
-    // Recurring session: iterate dates within [max(rangeStart, session.date), min(rangeEnd, session.endDate)]
+    const seenDates = new Set<string>();
+
+    // 1. Expand extraDates & moved dates inside the requested range (even outside start/endDate)
+    if (session.extraDates && session.extraDates.length > 0) {
+      for (const extra of session.extraDates) {
+        if (extra.date < rangeStartDate || extra.date > rangeEndDate) continue;
+        if (seenDates.has(extra.date)) continue;
+        seenDates.add(extra.date);
+        const occ = buildOccurrenceForDate(session, extra.date, referenceNow);
+        if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
+          results.push(occ);
+        }
+      }
+    }
+
+    // 2. Expand regular recurring pattern within [max(rangeStart, session.date), min(rangeEnd, session.endDate)]
     const effectiveStart = session.date > rangeStartDate ? session.date : rangeStartDate;
     const effectiveEnd =
       session.endDate && session.endDate < rangeEndDate ? session.endDate : rangeEndDate;
-    if (effectiveEnd < effectiveStart) {
-      continue;
-    }
+    if (effectiveEnd >= effectiveStart) {
+      const effStartMs = dateStringToUtcMs(effectiveStart);
+      const effEndMs = dateStringToUtcMs(effectiveEnd);
 
-    const effStartMs = dateStringToUtcMs(effectiveStart);
-    const effEndMs = dateStringToUtcMs(effectiveEnd);
-
-    for (let ms = effStartMs; ms <= effEndMs; ms += MS_PER_DAY) {
-      const dateStr = utcMsToDateString(ms);
-      const occ = buildOccurrenceForDate(session, dateStr, referenceNow);
-      if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
-        results.push(occ);
+      for (let ms = effStartMs; ms <= effEndMs; ms += MS_PER_DAY) {
+        const dateStr = utcMsToDateString(ms);
+        if (seenDates.has(dateStr)) continue;
+        const occ = buildOccurrenceForDate(session, dateStr, referenceNow);
+        if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
+          seenDates.add(dateStr);
+          results.push(occ);
+        }
       }
     }
   }
@@ -570,7 +661,13 @@ export function findCalendarConflict(
     const horizonEnd = addDaysToDateString(candidate.date, horizonDays);
     const effectiveEnd =
       candidate.endDate && candidate.endDate < horizonEnd ? candidate.endDate : horizonEnd;
-    candidateOccurrences = expandSessionsInRange([candidate], candidate.date, effectiveEnd);
+    let rangeStart = candidate.date;
+    let rangeEnd = effectiveEnd;
+    for (const extra of candidate.extraDates ?? []) {
+      if (extra.date < rangeStart) rangeStart = extra.date;
+      if (extra.date > rangeEnd) rangeEnd = extra.date;
+    }
+    candidateOccurrences = expandSessionsInRange([candidate], rangeStart, rangeEnd);
   }
 
   if (candidateOccurrences.length === 0) {
@@ -601,8 +698,8 @@ export function findCalendarConflict(
         return {
           hasConflict: true,
           conflictingOccurrence: existing,
-          title: 'Schedule Conflict Detected!',
-          message: `You already have a teaching session with ${existing.studentName} on ${formattedDate} from ${existing.startTime} to ${existing.endTime}.`,
+          title: 'Jadwal Bentrok Terdeteksi!',
+          message: `Kamu sudah memiliki sesi mengajar dengan ${existing.studentName} pada ${formattedDate} pukul ${existing.startTime}–${existing.endTime}.`,
         };
       }
     }
@@ -648,14 +745,14 @@ export function computeMonthlyStats(
 
   const wholeHours = Math.floor(totalMinutes / 60);
   const remMins = totalMinutes % 60;
-  let totalHoursLabel = '0 hrs';
+  let totalHoursLabel = '0 jam';
   if (totalMinutes > 0) {
     if (remMins === 0) {
-      totalHoursLabel = wholeHours === 1 ? '1 hr' : `${wholeHours} hrs`;
+      totalHoursLabel = `${wholeHours} jam`;
     } else if (remMins === 30) {
-      totalHoursLabel = `${wholeHours}.5 hrs`;
+      totalHoursLabel = `${wholeHours},5 jam`;
     } else {
-      totalHoursLabel = `${(totalMinutes / 60).toFixed(1)} hrs`;
+      totalHoursLabel = `${(totalMinutes / 60).toFixed(1).replace('.', ',')} jam`;
     }
   }
 
@@ -839,11 +936,285 @@ export function createCalendarSessionFromDraft(
   };
 }
 
+/**
+ * Checks conflict for a single occurrence date & time against all active occurrences
+ * across ALL sessions (including other dates of the same session, while ignoring `ignoreSelfDate`).
+ */
+export function checkOccurrenceDateConflict(
+  sessionId: string,
+  targetDate: string,
+  startTime: string,
+  endTime: string,
+  allSessions: CalendarSession[],
+  options: { ignoreSelfDate?: string } = {},
+): ConflictCheckResult {
+  const noConflict: ConflictCheckResult = {
+    hasConflict: false,
+    conflictingOccurrence: null,
+    title: null,
+    message: null,
+  };
+
+  if (!isValidDateString(targetDate) || !isValidTimeString(startTime) || !isValidTimeString(endTime)) {
+    return noConflict;
+  }
+
+  const dayOccurrences = expandSessionsInRange(allSessions, targetDate, targetDate, {
+    includeInactiveOrCancelled: false,
+  });
+
+  for (const existing of dayOccurrences) {
+    if (
+      existing.sessionId === sessionId &&
+      options.ignoreSelfDate &&
+      existing.date === options.ignoreSelfDate
+    ) {
+      continue;
+    }
+    if (doTimeRangesOverlap(startTime, endTime, existing.startTime, existing.endTime)) {
+      const formattedDate = formatDisplayDate(existing.date);
+      return {
+        hasConflict: true,
+        conflictingOccurrence: existing,
+        title: 'Jadwal Bentrok Terdeteksi!',
+        message: `Kamu sudah memiliki sesi mengajar dengan ${existing.studentName} pada ${formattedDate} pukul ${existing.startTime}–${existing.endTime}.`,
+      };
+    }
+  }
+
+  return noConflict;
+}
+
+export function hasOccurrenceOnDate(
+  session: CalendarSession,
+  targetDate: string,
+  options: { ignoreDate?: string } = {},
+): { exists: boolean; isCancelled: boolean; kind?: 'regular' | 'extra' | 'moved' } {
+  if (!isValidDateString(targetDate)) return { exists: false, isCancelled: false };
+  if (options.ignoreDate && options.ignoreDate === targetDate) {
+    return { exists: false, isCancelled: false };
+  }
+  const occ = buildOccurrenceForDate(session, targetDate);
+  if (!occ) {
+    return { exists: false, isCancelled: false };
+  }
+  return {
+    exists: true,
+    isCancelled: occ.isCancelled,
+    kind: occ.occurrenceKind,
+  };
+}
+
+export function addExtraDateToSession(
+  session: CalendarSession,
+  extra: {
+    date: string;
+    startTime: string;
+    endTime: string;
+    studentName?: string;
+    institutionName?: string;
+    price?: number;
+    notes?: string;
+  },
+): CalendarSession {
+  const durationMinutes = calculateDurationMinutes(extra.startTime, extra.endTime);
+  const existingExtras = (session.extraDates ?? []).filter((e) => e.date !== extra.date);
+  const nextExcluded = session.excludedDates?.filter((d) => d !== extra.date);
+
+  const newEntry: ExtraDateEntry = {
+    date: extra.date,
+    startTime: extra.startTime,
+    endTime: extra.endTime,
+    durationMinutes,
+    studentName: extra.studentName,
+    institutionName: extra.institutionName,
+    price: extra.price,
+    notes: extra.notes,
+    kind: 'extra',
+    cancelled: false,
+  };
+
+  return {
+    ...session,
+    excludedDates: nextExcluded && nextExcluded.length > 0 ? nextExcluded : undefined,
+    extraDates: [...existingExtras, newEntry].sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+export function moveSessionOccurrence(
+  session: CalendarSession,
+  fromDate: string,
+  target: {
+    date: string;
+    startTime: string;
+    endTime: string;
+    studentName?: string;
+    institutionName?: string;
+    price?: number;
+    notes?: string;
+  },
+): CalendarSession {
+  const durationMinutes = calculateDurationMinutes(target.startTime, target.endTime);
+
+  if (session.sessionType === 'one-time') {
+    return {
+      ...session,
+      date: target.date,
+      daysOfWeek: [getDayOfWeekFromDate(target.date)],
+      startTime: target.startTime,
+      endTime: target.endTime,
+      durationMinutes,
+      studentName: target.studentName?.trim() || session.studentName,
+      institutionName: target.institutionName?.trim() || session.institutionName,
+      price: target.price !== undefined ? target.price : session.price,
+      notes: target.notes !== undefined ? target.notes : session.notes,
+      isCancelled: false,
+    };
+  }
+
+  const existingExtraAtFrom = session.extraDates?.find((e) => e.date === fromDate);
+
+  // Case 1: Same date — edit in place
+  if (target.date === fromDate) {
+    if (existingExtraAtFrom) {
+      const nextExtras = (session.extraDates ?? []).map((e) =>
+        e.date === fromDate
+          ? {
+              ...e,
+              startTime: target.startTime,
+              endTime: target.endTime,
+              durationMinutes,
+              studentName: target.studentName,
+              institutionName: target.institutionName,
+              price: target.price,
+              notes: target.notes,
+              cancelled: false,
+            }
+          : e,
+      );
+      return {
+        ...session,
+        extraDates: nextExtras,
+      };
+    }
+
+    return applySingleOccurrenceOverride(session, fromDate, {
+      startTime: target.startTime,
+      endTime: target.endTime,
+      durationMinutes,
+      studentName: target.studentName,
+      institutionName: target.institutionName,
+      price: target.price,
+      notes: target.notes,
+      cancelled: false,
+    });
+  }
+
+  // Case 2: Different date — remove from fromDate, place onto target.date
+  let nextExcluded = [...(session.excludedDates ?? [])];
+  const nextOverrides = session.overrides ? { ...session.overrides } : undefined;
+  let nextExtras = [...(session.extraDates ?? [])];
+  let movedFromDate: string = fromDate;
+
+  if (existingExtraAtFrom) {
+    movedFromDate = existingExtraAtFrom.movedFromDate ?? fromDate;
+    nextExtras = nextExtras.filter((e) => e.date !== fromDate);
+  } else {
+    if (!nextExcluded.includes(fromDate)) {
+      nextExcluded.push(fromDate);
+    }
+    if (nextOverrides && fromDate in nextOverrides) {
+      delete nextOverrides[fromDate];
+    }
+  }
+
+  // Check if moving back onto an excluded regular date of this series
+  const wasExcludedRegular = nextExcluded.includes(target.date);
+  if (wasExcludedRegular) {
+    nextExcluded = nextExcluded.filter((d) => d !== target.date);
+  }
+
+  const candidateRestored: CalendarSession = {
+    ...session,
+    excludedDates: nextExcluded.length > 0 ? nextExcluded : undefined,
+    overrides: nextOverrides && Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
+    extraDates: nextExtras.length > 0 ? nextExtras : undefined,
+  };
+
+  if (wasExcludedRegular && doesSessionMatchRegularPattern(candidateRestored, target.date)) {
+    const needsTimeOrMetaOverride =
+      target.startTime !== session.startTime ||
+      target.endTime !== session.endTime ||
+      (target.studentName && target.studentName !== session.studentName) ||
+      (target.institutionName && target.institutionName !== session.institutionName) ||
+      target.price !== session.price ||
+      target.notes !== session.notes;
+
+    if (!needsTimeOrMetaOverride) {
+      return candidateRestored;
+    }
+
+    return applySingleOccurrenceOverride(candidateRestored, target.date, {
+      startTime: target.startTime,
+      endTime: target.endTime,
+      durationMinutes,
+      studentName: target.studentName,
+      institutionName: target.institutionName,
+      price: target.price,
+      notes: target.notes,
+      cancelled: false,
+    });
+  }
+
+  // Otherwise store on target.date as a 'moved' entry in extraDates
+  nextExtras = nextExtras.filter((e) => e.date !== target.date);
+  nextExtras.push({
+    date: target.date,
+    startTime: target.startTime,
+    endTime: target.endTime,
+    durationMinutes,
+    studentName: target.studentName,
+    institutionName: target.institutionName,
+    price: target.price,
+    notes: target.notes,
+    kind: 'moved',
+    movedFromDate,
+    cancelled: false,
+  });
+
+  return {
+    ...candidateRestored,
+    extraDates: nextExtras.sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
 export function applySingleOccurrenceOverride(
   session: CalendarSession,
   occurrenceDate: string,
   patch: OccurrenceOverride,
 ): CalendarSession {
+  const existingExtra = session.extraDates?.find((e) => e.date === occurrenceDate);
+  if (existingExtra) {
+    return {
+      ...session,
+      extraDates: (session.extraDates ?? []).map((e) =>
+        e.date === occurrenceDate
+          ? {
+              ...e,
+              startTime: patch.startTime ?? e.startTime,
+              endTime: patch.endTime ?? e.endTime,
+              durationMinutes: patch.durationMinutes ?? e.durationMinutes,
+              studentName: patch.studentName ?? e.studentName,
+              institutionName: patch.institutionName ?? e.institutionName,
+              price: patch.price !== undefined ? patch.price : e.price,
+              notes: patch.notes !== undefined ? patch.notes : e.notes,
+              cancelled: patch.cancelled !== undefined ? patch.cancelled : e.cancelled,
+            }
+          : e,
+      ),
+    };
+  }
+
   const existingOverrides = session.overrides ?? {};
   const currentOverride = existingOverrides[occurrenceDate] ?? {};
   return {
@@ -858,10 +1229,65 @@ export function applySingleOccurrenceOverride(
   };
 }
 
+export function cancelSingleOccurrence(
+  session: CalendarSession,
+  occurrenceDate: string,
+): CalendarSession {
+  if (session.sessionType === 'one-time') {
+    return { ...session, isCancelled: true };
+  }
+  return applySingleOccurrenceOverride(session, occurrenceDate, { cancelled: true });
+}
+
+export function restoreSingleOccurrence(
+  session: CalendarSession,
+  occurrenceDate: string,
+): CalendarSession {
+  if (session.sessionType === 'one-time') {
+    return { ...session, isCancelled: false, isActive: true };
+  }
+
+  const existingExtra = session.extraDates?.find((e) => e.date === occurrenceDate);
+  if (existingExtra) {
+    return {
+      ...session,
+      extraDates: (session.extraDates ?? []).map((e) =>
+        e.date === occurrenceDate ? { ...e, cancelled: false } : e,
+      ),
+    };
+  }
+
+  const nextExcluded = session.excludedDates?.filter((d) => d !== occurrenceDate);
+  const nextOverrides = session.overrides ? { ...session.overrides } : undefined;
+  if (nextOverrides && nextOverrides[occurrenceDate]) {
+    const { cancelled: _ignored, ...rest } = nextOverrides[occurrenceDate];
+    if (Object.keys(rest).length === 0) {
+      delete nextOverrides[occurrenceDate];
+    } else {
+      nextOverrides[occurrenceDate] = rest;
+    }
+  }
+
+  return {
+    ...session,
+    excludedDates: nextExcluded && nextExcluded.length > 0 ? nextExcluded : undefined,
+    overrides: nextOverrides && Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
+  };
+}
+
 export function excludeSingleOccurrence(
   session: CalendarSession,
   occurrenceDate: string,
 ): CalendarSession {
+  const existingExtra = session.extraDates?.find((e) => e.date === occurrenceDate);
+  if (existingExtra) {
+    const nextExtras = (session.extraDates ?? []).filter((e) => e.date !== occurrenceDate);
+    return {
+      ...session,
+      extraDates: nextExtras.length > 0 ? nextExtras : undefined,
+    };
+  }
+
   const existingExcluded = session.excludedDates ?? [];
   const nextExcluded = existingExcluded.includes(occurrenceDate)
     ? existingExcluded
@@ -877,25 +1303,63 @@ export function excludeSingleOccurrence(
   };
 }
 
+/**
+ * Returns upcoming & individual occurrences for a recurring session in the management view,
+ * including regular dates, extra dates, moved dates, and cancelled dates.
+ */
+export function getManagedOccurrencesForSession(
+  session: CalendarSession,
+  windowStart: string,
+  windowEnd: string,
+  maxItems = 16,
+): MaterializedOccurrence[] {
+  const effectiveStart = session.date > windowStart ? session.date : windowStart;
+  const inWindow = expandSessionsInRange([session], effectiveStart, windowEnd, {
+    includeInactiveOrCancelled: true,
+  });
+
+  // Also include any extra/moved dates beyond windowEnd or before effectiveStart (from windowStart onward)
+  const seenKeys = new Set(inWindow.map((o) => o.occurrenceKey));
+  const extraOccurrences: MaterializedOccurrence[] = [];
+
+  for (const extra of session.extraDates ?? []) {
+    if (extra.date < windowStart) continue;
+    const key = `${session.id}__${extra.date}`;
+    if (seenKeys.has(key)) continue;
+    const occ = buildOccurrenceForDate(session, extra.date);
+    if (occ) {
+      extraOccurrences.push(occ);
+      seenKeys.add(key);
+    }
+  }
+
+  const combined = [...inWindow, ...extraOccurrences].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
+  });
+
+  return combined.slice(0, maxItems);
+}
+
 export function formatRecurrenceSummary(session: CalendarSession): string {
   if (session.sessionType === 'one-time') {
-    return `One-Time · ${formatDisplayDate(session.date)}`;
+    return `Sekali · ${formatDisplayDate(session.date)}`;
   }
   const dayShorts = session.daysOfWeek.map((d) => {
     const map: Record<DayOfWeek, string> = {
-      Senin: 'Mon',
-      Selasa: 'Tue',
-      Rabu: 'Wed',
-      Kamis: 'Thu',
-      Jumat: 'Fri',
-      Sabtu: 'Sat',
-      Minggu: 'Sun',
+      Senin: 'Sen',
+      Selasa: 'Sel',
+      Rabu: 'Rab',
+      Kamis: 'Kam',
+      Jumat: 'Jum',
+      Sabtu: 'Sab',
+      Minggu: 'Min',
     };
     return map[d];
   });
   const freq =
-    session.intervalWeeks <= 1 ? 'Weekly' : `Every ${session.intervalWeeks} wks`;
-  const endPart = session.endDate ? `until ${formatDisplayDate(session.endDate)}` : 'Ongoing';
+    session.intervalWeeks <= 1 ? 'Mingguan' : `Setiap ${session.intervalWeeks} mgg`;
+  const endPart = session.endDate ? `s.d. ${formatDisplayDate(session.endDate)}` : 'Berlanjut';
   return `${freq} (${dayShorts.join(', ')}) · ${endPart}`;
 }
 

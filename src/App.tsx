@@ -12,9 +12,19 @@ import {
   InstitutionProfile,
 } from './types/schedule';
 import {
-  applySingleOccurrenceOverride,
+  addExtraDateToSession,
+  buildOccurrenceForDate,
+  calculateDurationMinutes,
+  cancelSingleOccurrence,
+  checkOccurrenceDateConflict,
   excludeSingleOccurrence,
   findCalendarConflict,
+  formatDisplayDate,
+  hasOccurrenceOnDate,
+  isValidDateString,
+  isValidTimeString,
+  moveSessionOccurrence,
+  restoreSingleOccurrence,
   syncInstitutionProfiles,
   toLocalDateString,
 } from './utils/scheduleLogic';
@@ -24,6 +34,12 @@ export interface ToggleActiveResult {
   ok: boolean;
   conflict?: ConflictCheckResult;
   nextIsActive?: boolean;
+}
+
+export interface OccurrenceActionResult {
+  ok: boolean;
+  errorTitle?: string;
+  errorMessage?: string;
 }
 
 export default function App() {
@@ -68,46 +84,196 @@ export default function App() {
     setSessions((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const handleUpdateSingleOccurrence = useCallback(
+  const handleAddExtraDate = useCallback(
     (
       sessionId: string,
-      date: string,
-      patch: {
+      extra: {
+        date: string;
         startTime: string;
         endTime: string;
-        durationMinutes: number;
-        studentName: string;
-        institutionName: string;
+        notes?: string;
+      },
+    ): OccurrenceActionResult => {
+      const target = sessions.find((s) => s.id === sessionId);
+      if (!target) {
+        return { ok: false, errorTitle: 'Jadwal tidak ditemukan', errorMessage: 'Jadwal tidak tersedia.' };
+      }
+      if (!isValidDateString(extra.date)) {
+        return { ok: false, errorTitle: 'Tanggal tidak valid', errorMessage: 'Pilih tanggal tambahan yang valid.' };
+      }
+      if (!isValidTimeString(extra.startTime) || !isValidTimeString(extra.endTime)) {
+        return { ok: false, errorTitle: 'Jam tidak valid', errorMessage: 'Masukkan jam mulai dan selesai yang valid.' };
+      }
+      if (calculateDurationMinutes(extra.startTime, extra.endTime) < 15) {
+        return {
+          ok: false,
+          errorTitle: 'Durasi terlalu singkat',
+          errorMessage: 'Jam selesai harus minimal 15 menit setelah jam mulai.',
+        };
+      }
+
+      const dup = hasOccurrenceOnDate(target, extra.date);
+      if (dup.exists) {
+        return {
+          ok: false,
+          errorTitle: 'Tanggal sudah ada di jadwal',
+          errorMessage: dup.isCancelled
+            ? `Pertemuan pada ${formatDisplayDate(extra.date)} berstatus Dibatalkan. Klik Pulihkan pada daftar pertemuan.`
+            : `Siswa ini sudah memiliki jadwal pada ${formatDisplayDate(extra.date)}. Edit pertemuan tersebut jika ingin mengubah jam.`,
+        };
+      }
+
+      if (target.isActive && !target.isCancelled) {
+        const conflict = checkOccurrenceDateConflict(
+          sessionId,
+          extra.date,
+          extra.startTime,
+          extra.endTime,
+          sessions,
+        );
+        if (conflict.hasConflict) {
+          return {
+            ok: false,
+            errorTitle: conflict.title ?? 'Jadwal Bentrok!',
+            errorMessage: conflict.message ?? 'Terdapat bentrok jadwal pada tanggal tersebut.',
+          };
+        }
+      }
+
+      setSessions((prev) =>
+        prev.map((item) => (item.id === sessionId ? addExtraDateToSession(item, extra) : item)),
+      );
+      return { ok: true };
+    },
+    [sessions],
+  );
+
+  const handleUpdateOrMoveSingleOccurrence = useCallback(
+    (
+      sessionId: string,
+      fromDate: string,
+      targetData: {
+        date: string;
+        startTime: string;
+        endTime: string;
+        studentName?: string;
+        institutionName?: string;
         price?: number;
         notes?: string;
       },
-    ) => {
-      setSessions((prev) =>
-        prev.map((item) =>
-          item.id === sessionId
-            ? applySingleOccurrenceOverride(item, date, { ...patch, cancelled: false })
-            : item,
-        ),
-      );
+    ): OccurrenceActionResult => {
+      const targetSession = sessions.find((s) => s.id === sessionId);
+      if (!targetSession) {
+        return { ok: false, errorTitle: 'Jadwal tidak ditemukan', errorMessage: 'Jadwal tidak tersedia.' };
+      }
+      if (!isValidDateString(targetData.date)) {
+        return { ok: false, errorTitle: 'Tanggal tidak valid', errorMessage: 'Pilih tanggal yang valid.' };
+      }
+      if (!isValidTimeString(targetData.startTime) || !isValidTimeString(targetData.endTime)) {
+        return { ok: false, errorTitle: 'Jam tidak valid', errorMessage: 'Masukkan jam mulai dan selesai yang valid.' };
+      }
+      if (calculateDurationMinutes(targetData.startTime, targetData.endTime) < 15) {
+        return {
+          ok: false,
+          errorTitle: 'Durasi terlalu singkat',
+          errorMessage: 'Jam selesai harus minimal 15 menit setelah jam mulai.',
+        };
+      }
+
+      if (targetData.date !== fromDate) {
+        const dup = hasOccurrenceOnDate(targetSession, targetData.date, { ignoreDate: fromDate });
+        if (dup.exists) {
+          return {
+            ok: false,
+            errorTitle: 'Tanggal tujuan sudah terisi',
+            errorMessage: dup.isCancelled
+              ? `Pertemuan pada ${formatDisplayDate(targetData.date)} sudah ada dengan status Dibatalkan.`
+              : `Siswa ini sudah memiliki jadwal pada ${formatDisplayDate(targetData.date)}. Pilih tanggal lain.`,
+          };
+        }
+      }
+
+      if (targetSession.isActive && !targetSession.isCancelled) {
+        const conflict = checkOccurrenceDateConflict(
+          sessionId,
+          targetData.date,
+          targetData.startTime,
+          targetData.endTime,
+          sessions,
+          { ignoreSelfDate: fromDate },
+        );
+        if (conflict.hasConflict) {
+          return {
+            ok: false,
+            errorTitle: conflict.title ?? 'Jadwal Bentrok!',
+            errorMessage: conflict.message ?? 'Terdapat bentrok jadwal pada tanggal tersebut.',
+          };
+        }
+      }
+
+      setSessions((prev) => {
+        const next = prev.map((item) =>
+          item.id === sessionId ? moveSessionOccurrence(item, fromDate, targetData) : item,
+        );
+        setInstitutions((prevInsts) => syncInstitutionProfiles(next, prevInsts));
+        return next;
+      });
+      return { ok: true };
     },
-    [],
+    [sessions],
   );
 
   const handleCancelSingleOccurrence = useCallback((sessionId: string, date: string) => {
     setSessions((prev) =>
-      prev.map((item) =>
-        item.id === sessionId
-          ? applySingleOccurrenceOverride(item, date, { cancelled: true })
-          : item,
-      ),
+      prev.map((item) => (item.id === sessionId ? cancelSingleOccurrence(item, date) : item)),
     );
   }, []);
 
+  const handleRestoreSingleOccurrence = useCallback(
+    (sessionId: string, date: string): OccurrenceActionResult => {
+      const target = sessions.find((s) => s.id === sessionId);
+      if (!target) {
+        return { ok: false, errorTitle: 'Jadwal tidak ditemukan', errorMessage: 'Jadwal tidak tersedia.' };
+      }
+
+      const occ = buildOccurrenceForDate(target, date);
+      if (!occ) {
+        return {
+          ok: false,
+          errorTitle: 'Pertemuan tidak ditemukan',
+          errorMessage: 'Data pertemuan untuk tanggal tersebut tidak ditemukan.',
+        };
+      }
+
+      if (target.isActive && !target.isCancelled) {
+        const conflict = checkOccurrenceDateConflict(
+          sessionId,
+          date,
+          occ.startTime,
+          occ.endTime,
+          sessions,
+          { ignoreSelfDate: date },
+        );
+        if (conflict.hasConflict) {
+          return {
+            ok: false,
+            errorTitle: conflict.title ?? 'Tidak Dapat Memulihkan',
+            errorMessage: conflict.message ?? 'Waktu pada tanggal tersebut bentrok dengan jadwal lain.',
+          };
+        }
+      }
+
+      setSessions((prev) =>
+        prev.map((item) => (item.id === sessionId ? restoreSingleOccurrence(item, date) : item)),
+      );
+      return { ok: true };
+    },
+    [sessions],
+  );
+
   const handleDeleteSingleOccurrence = useCallback((sessionId: string, date: string) => {
     setSessions((prev) =>
-      prev.map((item) =>
-        item.id === sessionId ? excludeSingleOccurrence(item, date) : item,
-      ),
+      prev.map((item) => (item.id === sessionId ? excludeSingleOccurrence(item, date) : item)),
     );
   }, []);
 
@@ -168,7 +334,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-[#45363A] print:min-h-0 print:bg-white">
+    <div className="min-h-screen bg-[#F4EFE6] text-[#292626] print:min-h-0 print:bg-white">
       <Navbar
         activeView={activeView}
         onNavigate={(view) => {
@@ -191,7 +357,7 @@ export default function App() {
             onGoToAddSession={handleGoToAddSession}
             onGoToManageSessions={() => setActiveView('manage-sessions')}
             onEditEntireSeries={handleEditEntireSeries}
-            onUpdateSingleOccurrence={handleUpdateSingleOccurrence}
+            onUpdateOrMoveSingleOccurrence={handleUpdateOrMoveSingleOccurrence}
             onCancelSingleOccurrence={handleCancelSingleOccurrence}
             onDeleteSingleOccurrence={handleDeleteSingleOccurrence}
             onDeleteEntireSeries={handleDeleteSession}
@@ -217,7 +383,10 @@ export default function App() {
             onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
             onToggleActive={handleToggleSessionActive}
+            onAddExtraDate={handleAddExtraDate}
+            onUpdateOrMoveSingleOccurrence={handleUpdateOrMoveSingleOccurrence}
             onCancelSingleOccurrence={handleCancelSingleOccurrence}
+            onRestoreSingleOccurrence={handleRestoreSingleOccurrence}
             onDeleteSingleOccurrence={handleDeleteSingleOccurrence}
             onGoToAdd={() => handleGoToAddSession(anchorDate)}
           />

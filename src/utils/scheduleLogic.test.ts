@@ -1,19 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addExtraDateToSession,
   applySingleOccurrenceOverride,
   buildMonthCalendarGrid,
   calculateDurationMinutes,
   calculateEndTime,
+  cancelSingleOccurrence,
+  checkOccurrenceDateConflict,
   computeMonthlyStats,
   createCalendarSessionFromDraft,
   excludeSingleOccurrence,
   expandSessionsInRange,
   findCalendarConflict,
   formatRupiah,
+  hasOccurrenceOnDate,
   migrateLegacySessionsToCalendar,
+  moveSessionOccurrence,
   parsePriceInput,
   resolveInstitutionColors,
+  restoreSingleOccurrence,
   syncInstitutionProfiles,
   validateSessionInput,
 } from './scheduleLogic';
@@ -171,9 +177,9 @@ test('conflict detection catches overlaps between one-time and recurring session
 
   const conflict1 = findCalendarConflict(oneTimeOverlap, [recurringMon]);
   assert.equal(conflict1.hasConflict, true);
-  assert.equal(conflict1.title, 'Schedule Conflict Detected!');
+  assert.equal(conflict1.title, 'Jadwal Bentrok Terdeteksi!');
   assert.ok(conflict1.message?.includes('Raka Pratama'));
-  assert.ok(conflict1.message?.includes('16:00 to 17:30'));
+  assert.ok(conflict1.message?.includes('16:00–17:30'));
 
   // Recurring session on Mondays starting next month overlapping existing one-time session
   const futureOneTime = makeCalendarSession({
@@ -266,7 +272,7 @@ test('monthly statistics strictly count occurrences within the selected month an
   assert.equal(decStats.oneTimeSessions, 1);
   assert.equal(decStats.recurringOccurrences, 2);
   assert.equal(decStats.totalMinutes, 90 * 2 + 120);
-  assert.equal(decStats.totalHoursLabel, '5 hrs');
+  assert.equal(decStats.totalHoursLabel, '5 jam');
   assert.equal(decStats.activeStudents, 2);
   assert.equal(decStats.activeInstitutions, 2);
   assert.equal(decStats.monthlyIncome, 150000 * 2 + 200000);
@@ -307,8 +313,8 @@ test('month grid starts Monday-first and institution colors sync & customize', (
   assert.equal(profiles.length, 1);
   assert.equal(profiles[0].colorPresetId, 'private-tutoring');
   const resolved = resolveInstitutionColors('Privat Mandiri', profiles);
-  assert.equal(resolved.bgHex, '#E9DFF0');
-  assert.equal(resolved.textHex, '#68517B');
+  assert.equal(resolved.bgHex, '#EDE2F4');
+  assert.equal(resolved.textHex, '#4B2B63');
 
   const invalidForm = validateSessionInput({
     studentName: '',
@@ -330,3 +336,105 @@ test('month grid starts Monday-first and institution colors sync & customize', (
   assert.ok(invalidForm.errors.endDate);
   assert.ok(invalidForm.errors.price);
 });
+
+test('recurring individual dates: add extra date, move occurrence, cancel & restore, and prevent duplicates/conflicts', () => {
+  // Saturdays 13:00-14:00 starting Dec 19, 2026 -> Dec 19, Dec 26, Jan 2
+  let satSeries = makeCalendarSession({
+    id: 'sat-1',
+    studentName: 'Budi',
+    institutionName: 'Bintang Pelajar',
+    sessionType: 'recurring',
+    date: '2026-12-19',
+    daysOfWeek: ['Sabtu'],
+    intervalWeeks: 1,
+    startTime: '13:00',
+    endTime: '14:00',
+    price: 150000,
+  });
+
+  // Duplicate check prevents adding an extra date on Dec 26 (already a Saturday)
+  assert.equal(hasOccurrenceOnDate(satSeries, '2026-12-26').exists, true);
+  assert.equal(hasOccurrenceOnDate(satSeries, '2026-12-22').exists, false);
+
+  // 1. Add an extra Tuesday date (2026-12-22) inheriting default time 13:00-14:00
+  satSeries = addExtraDateToSession(satSeries, {
+    date: '2026-12-22',
+    startTime: satSeries.startTime,
+    endTime: satSeries.endTime,
+  });
+
+  const withExtra = expandSessionsInRange([satSeries], '2026-12-19', '2027-01-03');
+  assert.deepEqual(
+    withExtra.map((o) => `${o.date}:${o.occurrenceKind}:${o.startTime}`),
+    [
+      '2026-12-19:regular:13:00',
+      '2026-12-22:extra:13:00',
+      '2026-12-26:regular:13:00',
+      '2027-01-02:regular:13:00',
+    ],
+  );
+
+  // 2. Move Saturday Dec 26 -> Wednesday Dec 23 at 15:00-16:00
+  satSeries = moveSessionOccurrence(satSeries, '2026-12-26', {
+    date: '2026-12-23',
+    startTime: '15:00',
+    endTime: '16:00',
+  });
+
+  const afterMove = expandSessionsInRange([satSeries], '2026-12-19', '2027-01-03');
+  assert.deepEqual(
+    afterMove.map((o) => `${o.date}:${o.occurrenceKind}:${o.startTime}:${o.movedFromDate ?? ''}`),
+    [
+      '2026-12-19:regular:13:00:',
+      '2026-12-22:extra:13:00:',
+      '2026-12-23:moved:15:00:2026-12-26',
+      '2027-01-02:regular:13:00:',
+    ],
+  );
+  // Original Dec 26 no longer appears
+  assert.equal(afterMove.some((o) => o.date === '2026-12-26'), false);
+
+  // 3. Cancel Dec 19 without deleting series, then restore it
+  satSeries = cancelSingleOccurrence(satSeries, '2026-12-19');
+  const afterCancelActive = expandSessionsInRange([satSeries], '2026-12-19', '2027-01-03');
+  assert.equal(afterCancelActive.some((o) => o.date === '2026-12-19'), false);
+
+  const afterCancelAll = expandSessionsInRange([satSeries], '2026-12-19', '2027-01-03', {
+    includeInactiveOrCancelled: true,
+  });
+  const cancelledItem = afterCancelAll.find((o) => o.date === '2026-12-19');
+  assert.equal(cancelledItem?.isCancelled, true);
+
+  satSeries = restoreSingleOccurrence(satSeries, '2026-12-19');
+  const afterRestore = expandSessionsInRange([satSeries], '2026-12-19', '2027-01-03');
+  assert.equal(afterRestore.some((o) => o.date === '2026-12-19' && !o.isCancelled), true);
+
+  // 4. Conflict detection catches overlap when adding/moving onto occupied slot
+  const other = makeCalendarSession({
+    id: 'other-1',
+    studentName: 'Siti',
+    sessionType: 'one-time',
+    date: '2026-12-24',
+    startTime: '14:30',
+    endTime: '16:00',
+  });
+  const conflict = checkOccurrenceDateConflict(
+    satSeries.id,
+    '2026-12-24',
+    '15:00',
+    '16:00',
+    [satSeries, other],
+    { ignoreSelfDate: '2026-12-23' },
+  );
+  assert.equal(conflict.hasConflict, true);
+  assert.ok(conflict.message?.includes('Siti'));
+
+  // 5. Paused session stays hidden from active calendar, without falsely marking occurrences as cancelled
+  const pausedSeries: CalendarSession = { ...satSeries, isActive: false };
+  assert.equal(expandSessionsInRange([pausedSeries], '2026-12-19', '2027-01-03').length, 0);
+  const pausedManaged = expandSessionsInRange([pausedSeries], '2026-12-19', '2027-01-03', {
+    includeInactiveOrCancelled: true,
+  });
+  assert.equal(pausedManaged.every((o) => !o.isCancelled), true);
+});
+

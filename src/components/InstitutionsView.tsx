@@ -39,8 +39,8 @@ export function InstitutionsView({
   const [newPreset, setNewPreset] = useState<InstitutionColorPresetId>('institution-a');
   const [newNotes, setNewNotes] = useState('');
   const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [customBgHex, setCustomBgHex] = useState('#F0D9D7');
-  const [customTextHex, setCustomTextHex] = useState('#923D52');
+  const [customBgHex, setCustomBgHex] = useState('#F7E2E7');
+  const [customTextHex, setCustomTextHex] = useState('#6E1B31');
 
   const monthOccurrences = useMemo(() => {
     const { startDate, endDate } = getMonthBounds(todayParts.year, todayParts.month);
@@ -93,17 +93,17 @@ export function InstitutionsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <span className="font-accent text-base italic text-[#923D52]">
-              Palette & partner directory
+            <span className="text-sm font-medium text-[#8F2945]">
+              Direktori mitra & palet warna
             </span>
             <BotanicalSprig className="hidden h-5 w-12 sm:block" />
           </div>
-          <h1 className="mt-0.5 font-display text-3xl tracking-tight text-[#45363A] sm:text-4xl text-balance">
-            Institutions & Color Themes
+          <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl text-balance">
+            Lembaga & Tema Warna
           </h1>
-          <p className="mt-1 text-sm text-[#897A76]">
-            Customize the botanical pastel card colors for each tutoring institution or private
-            practice.
+          <p className="mt-1 text-sm text-[#625C58]">
+            Sesuaikan warna kartu yang kontras dan jelas untuk setiap lembaga bimbingan belajar
+            atau les privat.
           </p>
         </div>
       </div>
@@ -111,32 +111,32 @@ export function InstitutionsView({
       {/* Add Institution Form */}
       <form
         onSubmit={handleCreateInstitution}
-        className="rounded-2xl border border-[#E6D9C8] bg-white p-5 shadow-2xs"
+        className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-5 shadow-2xs"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-end">
           <div className="sm:col-span-4">
-            <label htmlFor="inst-new-name" className="block text-xs font-bold text-[#45363A]">
-              Add Partner Institution
+            <label htmlFor="inst-new-name" className="block text-xs font-medium text-[#292626]">
+              Tambah Lembaga Mitra
             </label>
             <input
               id="inst-new-name"
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Bintang Pelajar or Private Tutoring"
-              className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] px-3.5 py-2 text-sm text-[#45363A] placeholder:text-[#897A76]/60 focus:border-[#923D52] focus:bg-white focus:outline-none"
+              placeholder="cth. Bintang Pelajar atau Les Privat"
+              className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3.5 py-2 text-sm text-[#292626] placeholder:text-[#625C58]/70 focus:border-[#8F2945] focus:outline-none"
             />
           </div>
 
           <div className="sm:col-span-3">
-            <label htmlFor="inst-new-preset" className="block text-xs font-bold text-[#45363A]">
-              Color Palette
+            <label htmlFor="inst-new-preset" className="block text-xs font-medium text-[#292626]">
+              Palet Warna
             </label>
             <select
               id="inst-new-preset"
               value={newPreset}
               onChange={(e) => setNewPreset(e.target.value as InstitutionColorPresetId)}
-              className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-sm text-[#45363A] focus:border-[#923D52] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
             >
               {INSTITUTION_PRESET_ORDER.map((presetId) => (
                 <option key={presetId} value={presetId}>
@@ -147,16 +147,16 @@ export function InstitutionsView({
           </div>
 
           <div className="sm:col-span-3">
-            <label htmlFor="inst-new-notes" className="block text-xs font-bold text-[#45363A]">
-              Notes (optional)
+            <label htmlFor="inst-new-notes" className="block text-xs font-medium text-[#292626]">
+              Catatan (opsional)
             </label>
             <input
               id="inst-new-notes"
               type="text"
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
-              placeholder="Branch, contact, or billing note"
-              className="mt-1.5 w-full rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] px-3.5 py-2 text-sm text-[#45363A] placeholder:text-[#897A76]/60 focus:border-[#923D52] focus:bg-white focus:outline-none"
+              placeholder="Cabang, kontak, atau catatan tarif"
+              className="mt-1.5 w-full rounded-lg border border-[#C8BBAA] bg-white px-3.5 py-2 text-sm text-[#292626] placeholder:text-[#625C58]/70 focus:border-[#8F2945] focus:outline-none"
             />
           </div>
 
@@ -164,10 +164,10 @@ export function InstitutionsView({
             <button
               type="submit"
               disabled={!newName.trim()}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#923D52] px-4 py-2 text-sm font-bold text-white hover:bg-[#7D3245] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2 text-sm font-semibold text-white hover:bg-[#762038] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Add</span>
+              <span>Tambah</span>
             </button>
           </div>
         </div>
@@ -175,11 +175,11 @@ export function InstitutionsView({
 
       {/* Institutions Grid */}
       {institutions.length === 0 ? (
-        <section className="rounded-2xl border border-[#E6D9C8] bg-white px-6 py-14 text-center">
+        <section className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-14 text-center">
           <BotanicalEmptyIllustration className="mx-auto h-24 w-32" />
-          <p className="mt-2 font-display text-2xl text-[#45363A]">No Institutions Yet</p>
-          <p className="mt-1 text-sm text-[#897A76]">
-            Institutions appear automatically when you add sessions, or you can add one above.
+          <p className="mt-2 text-2xl font-bold text-[#292626]">Belum Ada Lembaga</p>
+          <p className="mt-1 text-sm text-[#625C58]">
+            Lembaga akan muncul otomatis saat Anda menambahkan sesi, atau tambahkan di atas.
           </p>
         </section>
       ) : (
@@ -197,7 +197,7 @@ export function InstitutionsView({
               <article
                 key={inst.key}
                 data-testid={`institution-card-${inst.key}`}
-                className="flex flex-col justify-between rounded-2xl border border-[#E6D9C8] bg-white p-5 shadow-2xs space-y-4"
+                className="flex flex-col justify-between rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-5 shadow-2xs space-y-4"
               >
                 <div className="space-y-3">
                   {/* Live Event Preview Banner */}
@@ -210,9 +210,9 @@ export function InstitutionsView({
                     className="flex items-center justify-between rounded-xl border px-4 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-display text-xl">{inst.name}</p>
-                      <p className="text-xs font-semibold opacity-85 tabular-nums">
-                        {stats.monthSessions} {stats.monthSessions === 1 ? 'session' : 'sessions'} this month · {formatRupiah(stats.monthIncome)}
+                      <p className="truncate text-lg font-bold">{inst.name}</p>
+                      <p className="text-xs font-semibold tabular-nums">
+                        {stats.monthSessions} sesi bulan ini · {formatRupiah(stats.monthIncome)}
                       </p>
                     </div>
                     <span
@@ -222,11 +222,9 @@ export function InstitutionsView({
                     />
                   </div>
 
-                  {/* Botanical Swatch Selector */}
+                  {/* Swatch Selector */}
                   <div>
-                    <p className="text-xs font-bold text-[#897A76] mb-2">
-                      Select Botanical Palette
-                    </p>
+                    <p className="text-xs font-medium text-[#625C58] mb-2">Pilih Palet Warna</p>
                     <div className="flex flex-wrap items-center gap-2">
                       {INSTITUTION_PRESET_ORDER.map((presetId) => {
                         const preset = INSTITUTION_COLOR_THEMES[presetId];
@@ -236,7 +234,7 @@ export function InstitutionsView({
                           <button
                             key={presetId}
                             type="button"
-                            aria-label={`Set ${inst.name} color to ${preset.label}`}
+                            aria-label={`Ubah warna ${inst.name} ke ${preset.label}`}
                             onClick={() =>
                               onUpdateInstitution({
                                 ...inst,
@@ -251,7 +249,7 @@ export function InstitutionsView({
                               color: preset.textHex,
                             }}
                             className={`flex h-8 w-8 items-center justify-center rounded-lg border-2 transition-transform hover:scale-105 ${
-                              isSelected ? 'ring-2 ring-[#923D52]/30' : ''
+                              isSelected ? 'ring-2 ring-[#8F2945]/40' : ''
                             }`}
                           >
                             {isSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -270,33 +268,33 @@ export function InstitutionsView({
                             setCustomTextHex(colors.textHex);
                           }
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] px-2.5 py-1.5 text-xs font-bold text-[#45363A] hover:border-[#923D52]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] px-2.5 py-1.5 text-xs font-semibold text-[#292626] hover:border-[#8F2945]"
                       >
-                        <Palette className="h-3.5 w-3.5 text-[#923D52]" aria-hidden="true" />
-                        <span>Custom</span>
+                        <Palette className="h-3.5 w-3.5 text-[#8F2945]" aria-hidden="true" />
+                        <span>Kustom</span>
                       </button>
                     </div>
                   </div>
 
                   {isCustomizing && (
-                    <div className="rounded-xl border border-[#E6D9C8] bg-[#FAF8F6] p-3 space-y-2.5">
+                    <div className="rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] p-3 space-y-2.5">
                       <div className="grid grid-cols-2 gap-3">
-                        <label className="text-xs font-semibold text-[#45363A]">
-                          Card Background
+                        <label className="text-xs font-medium text-[#292626]">
+                          Warna Kartu
                           <input
                             type="color"
                             value={customBgHex}
                             onChange={(e) => setCustomBgHex(e.target.value)}
-                            className="mt-1 block h-8 w-full cursor-pointer rounded border border-[#DDD0BE] bg-white"
+                            className="mt-1 block h-8 w-full cursor-pointer rounded border border-[#C8BBAA] bg-white"
                           />
                         </label>
-                        <label className="text-xs font-semibold text-[#45363A]">
-                          Text Accent
+                        <label className="text-xs font-medium text-[#292626]">
+                          Warna Teks
                           <input
                             type="color"
                             value={customTextHex}
                             onChange={(e) => setCustomTextHex(e.target.value)}
-                            className="mt-1 block h-8 w-full cursor-pointer rounded border border-[#DDD0BE] bg-white"
+                            className="mt-1 block h-8 w-full cursor-pointer rounded border border-[#C8BBAA] bg-white"
                           />
                         </label>
                       </div>
@@ -304,9 +302,9 @@ export function InstitutionsView({
                         <button
                           type="button"
                           onClick={() => setEditingKey(null)}
-                          className="rounded-md px-2.5 py-1 text-xs font-semibold text-[#897A76]"
+                          className="rounded-md px-2.5 py-1 text-xs font-semibold text-[#625C58]"
                         >
-                          Cancel
+                          Batal
                         </button>
                         <button
                           type="button"
@@ -318,9 +316,9 @@ export function InstitutionsView({
                             });
                             setEditingKey(null);
                           }}
-                          className="rounded-md bg-[#923D52] px-3 py-1 text-xs font-bold text-white"
+                          className="rounded-md bg-[#8F2945] px-3 py-1 text-xs font-semibold text-white"
                         >
-                          Apply Custom Color
+                          Terapkan Warna
                         </button>
                       </div>
                     </div>
@@ -328,8 +326,8 @@ export function InstitutionsView({
 
                   {/* Institution Notes */}
                   <div>
-                    <label className="block text-xs font-bold text-[#897A76]">
-                      Notes & Contact Info
+                    <label className="block text-xs font-medium text-[#625C58]">
+                      Catatan & Info Kontak
                     </label>
                     <input
                       type="text"
@@ -340,19 +338,17 @@ export function InstitutionsView({
                           notes: e.target.value || undefined,
                         })
                       }
-                      placeholder="Add coordinator name, branch, or fee notes..."
-                      className="mt-1 w-full rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] px-3 py-1.5 text-xs text-[#45363A] placeholder:text-[#897A76]/60 focus:border-[#923D52] focus:bg-white focus:outline-none"
+                      placeholder="Tambahkan nama koordinator, cabang, atau catatan tarif..."
+                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-1.5 text-xs text-[#292626] placeholder:text-[#625C58]/70 focus:border-[#8F2945] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[#E6D9C8] pt-3 text-xs text-[#897A76] tabular-nums">
-                  <span>
-                    {stats.ruleCount} {stats.ruleCount === 1 ? 'schedule rule' : 'schedule rules'}
-                  </span>
-                  <span>
+                <div className="flex items-center justify-between border-t border-[#C8BBAA] pt-3 text-xs text-[#625C58] tabular-nums">
+                  <span>{stats.ruleCount} jadwal tersimpan</span>
+                  <span className="font-medium text-[#292626]">
                     {inst.customBgHex
-                      ? 'Custom Hex'
+                      ? 'Warna Kustom'
                       : INSTITUTION_COLOR_THEMES[inst.colorPresetId]?.label}
                   </span>
                 </div>

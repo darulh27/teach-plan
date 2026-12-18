@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Calendar as CalendarIcon,
   CalendarPlus,
   ChevronLeft,
@@ -10,11 +11,12 @@ import {
   Repeat,
   X,
 } from 'lucide-react';
+import type { OccurrenceActionResult } from '../App';
 import {
   CalendarSession,
   CalendarViewMode,
   DAYS_OF_WEEK,
-  DAY_SHORT_EN,
+  DAY_SHORT_ID,
   InstitutionProfile,
   MaterializedOccurrence,
 } from '../types/schedule';
@@ -48,19 +50,19 @@ interface CalendarDashboardViewProps {
   onGoToAddSession: (prefillDate?: string) => void;
   onGoToManageSessions: () => void;
   onEditEntireSeries: (sessionId: string) => void;
-  onUpdateSingleOccurrence: (
+  onUpdateOrMoveSingleOccurrence: (
     sessionId: string,
-    date: string,
-    patch: {
+    fromDate: string,
+    target: {
+      date: string;
       startTime: string;
       endTime: string;
-      durationMinutes: number;
-      studentName: string;
-      institutionName: string;
+      studentName?: string;
+      institutionName?: string;
       price?: number;
       notes?: string;
     },
-  ) => void;
+  ) => OccurrenceActionResult;
   onCancelSingleOccurrence: (sessionId: string, date: string) => void;
   onDeleteSingleOccurrence: (sessionId: string, date: string) => void;
   onDeleteEntireSeries: (sessionId: string) => void;
@@ -76,7 +78,7 @@ export function CalendarDashboardView({
   onGoToAddSession,
   onGoToManageSessions,
   onEditEntireSeries,
-  onUpdateSingleOccurrence,
+  onUpdateOrMoveSingleOccurrence,
   onCancelSingleOccurrence,
   onDeleteSingleOccurrence,
   onDeleteEntireSeries,
@@ -103,7 +105,6 @@ export function CalendarDashboardView({
     [currentYear, currentMonth],
   );
 
-  // Month occurrences (including overflow edge cells so the whole grid displays sessions!)
   const monthGridOccurrences = useMemo(() => {
     if (monthGrid.length === 0) return [];
     const rangeStart = monthGrid[0].date;
@@ -123,7 +124,6 @@ export function CalendarDashboardView({
     return map;
   }, [monthGridOccurrences]);
 
-  // Week view occurrences (Mon..Sun around anchorDate)
   const weekMonday = useMemo(() => getWeekStartMonday(anchorDate), [anchorDate]);
   const weekDates = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDaysToDateString(weekMonday, i)),
@@ -141,7 +141,6 @@ export function CalendarDashboardView({
     [weekOccurrences],
   );
 
-  // Agenda occurrences (selected month from anchorDate/monthStart onward)
   const agendaGroups = useMemo(() => {
     const { startDate, endDate } = getMonthBounds(currentYear, currentMonth);
     const list = expandSessionsInRange(sessions, startDate, endDate, {
@@ -196,33 +195,33 @@ export function CalendarDashboardView({
     if (viewMode === 'week') {
       return `${formatDisplayDate(weekDates[0])} – ${formatDisplayDate(weekDates[6])}`;
     }
-    return 'Monthly private tutoring & recurring class planner';
+    return 'Perencana les privat bulanan & kelas rutin';
   }, [viewMode, weekDates]);
 
   if (sessions.length === 0) {
     return (
       <section
-        aria-label="Empty calendar welcome"
-        className="mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border border-[#E6D9C8] bg-white px-6 py-14 text-center shadow-xs sm:py-20"
+        aria-label="Selamat datang kalender kosong"
+        className="mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-14 text-center shadow-xs sm:py-20"
       >
         <BotanicalEmptyIllustration className="h-28 w-36" />
-        <p className="mt-2 font-accent text-base italic text-[#897A76]">
-          A fresh planner awaiting your first lesson
+        <p className="mt-2 text-sm font-medium text-[#8F2945]">
+          Perencana baru menanti jadwal pertama Anda
         </p>
-        <h1 className="mt-1 font-display text-3xl text-[#45363A] sm:text-4xl text-balance">
-          No Teaching Sessions Yet
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl text-balance">
+          Belum Ada Jadwal Mengajar
         </h1>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-[#897A76]">
-          Schedule one-time institution workshops or weekly recurring private lessons. Conflicts
-          are detected automatically across every date.
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-[#625C58]">
+          Jadwalkan kelas satu kali atau les privat rutin mingguan. Jadwal yang bentrok akan
+          terdeteksi otomatis di setiap tanggal.
         </p>
         <button
           type="button"
           onClick={() => onGoToAddSession(todayDate)}
-          className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#923D52] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#7D3245] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#923D52]"
+          className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#8F2945] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945]"
         >
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Your First Session</span>
+          <span>Tambah Sesi Pertama</span>
         </button>
       </section>
     );
@@ -230,31 +229,31 @@ export function CalendarDashboardView({
 
   return (
     <div className="space-y-6 print:space-y-0">
-      {/* Top Calendar Editorial Header & Controls */}
-      <section aria-label="Calendar header and controls" className="no-print space-y-4">
+      {/* Top Calendar Header & Controls */}
+      <section aria-label="Header dan kontrol kalender" className="no-print space-y-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
-              <span className="font-accent text-base italic text-[#923D52] sm:text-lg">
+              <span className="text-sm font-medium text-[#8F2945] sm:text-base">
                 {headerSubtitle}
               </span>
-              <BotanicalSprig className="hidden h-6 w-14 sm:block" />
+              <BotanicalSprig className="hidden h-5 w-12 sm:block" />
             </div>
             <h1
               data-testid="calendar-month-heading"
-              className="font-display text-3xl tracking-tight text-[#45363A] sm:text-[38px] leading-tight text-balance"
+              className="text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl leading-tight text-balance"
             >
               {formatMonthYearTitle(currentYear, currentMonth)}
             </h1>
             {monthlyStats.pausedCount > 0 && (
-              <p className="text-xs text-[#897A76]">
-                {monthlyStats.pausedCount} paused / holiday session(s) hidden ·{' '}
+              <p className="text-xs font-medium text-[#625C58]">
+                {monthlyStats.pausedCount} jadwal libur / dijeda disembunyikan ·{' '}
                 <button
                   type="button"
                   onClick={onGoToManageSessions}
-                  className="font-bold text-[#923D52] underline-offset-2 hover:underline"
+                  className="font-semibold text-[#8F2945] underline-offset-2 hover:underline"
                 >
-                  Manage Sessions
+                  Kelola Jadwal
                 </button>
               </p>
             )}
@@ -262,42 +261,42 @@ export function CalendarDashboardView({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Month Navigation Controls */}
-            <div className="inline-flex items-center rounded-lg border border-[#DDD0BE] bg-white p-0.5 shadow-2xs">
+            <div className="inline-flex items-center rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] p-0.5 shadow-2xs">
               <button
                 type="button"
-                aria-label={viewMode === 'week' ? 'Previous week' : 'Previous month'}
+                aria-label={viewMode === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}
                 onClick={handleNavigatePrev}
-                className="rounded-md p-2 text-[#45363A] transition-colors hover:bg-[#F0D9D7]/60 hover:text-[#923D52]"
+                className="rounded-md p-2 text-[#292626] transition-colors hover:bg-[#F7E2E7] hover:text-[#8F2945]"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleToday}
-                className="px-3 py-1.5 text-xs font-bold text-[#45363A] transition-colors hover:text-[#923D52] whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-semibold text-[#292626] transition-colors hover:text-[#8F2945] whitespace-nowrap shrink-0"
               >
-                Today
+                Hari Ini
               </button>
               <button
                 type="button"
-                aria-label={viewMode === 'week' ? 'Next week' : 'Next month'}
+                aria-label={viewMode === 'week' ? 'Minggu berikutnya' : 'Bulan berikutnya'}
                 onClick={handleNavigateNext}
-                className="rounded-md p-2 text-[#45363A] transition-colors hover:bg-[#F0D9D7]/60 hover:text-[#923D52]"
+                className="rounded-md p-2 text-[#292626] transition-colors hover:bg-[#F7E2E7] hover:text-[#8F2945]"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            {/* View Switcher: Month / Week / Agenda */}
+            {/* View Switcher: Bulan / Minggu / Agenda */}
             <div
               role="group"
-              aria-label="Calendar view mode"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#DDD0BE] bg-[#FAF8F6] p-1"
+              aria-label="Mode tampilan kalender"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] p-1"
             >
               {(
                 [
-                  { id: 'month', label: 'Month' },
-                  { id: 'week', label: 'Week' },
+                  { id: 'month', label: 'Bulan' },
+                  { id: 'week', label: 'Minggu' },
                   { id: 'agenda', label: 'Agenda' },
                 ] as const
               ).map((tab) => {
@@ -308,10 +307,10 @@ export function CalendarDashboardView({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeViewMode(tab.id)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-[#923D52] text-white shadow-xs'
-                        : 'text-[#897A76] hover:text-[#45363A]'
+                        ? 'bg-[#8F2945] text-white shadow-xs'
+                        : 'text-[#625C58] hover:text-[#292626]'
                     }`}
                   >
                     {tab.label}
@@ -323,114 +322,114 @@ export function CalendarDashboardView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD0BE] bg-white px-3 py-2 text-xs font-bold text-[#45363A] transition-colors hover:border-[#923D52]/40 hover:text-[#923D52] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#292626] transition-colors hover:border-[#8F2945] hover:text-[#8F2945] whitespace-nowrap shrink-0"
             >
-              <Printer className="h-3.5 w-3.5 text-[#923D52]" aria-hidden="true" />
-              <span>Print / PDF</span>
+              <Printer className="h-3.5 w-3.5 text-[#8F2945]" aria-hidden="true" />
+              <span>Cetak / PDF</span>
             </button>
 
             <button
               type="button"
               onClick={() => onGoToAddSession(anchorDate)}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-[#923D52] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#7D3245] whitespace-nowrap shrink-0 sm:text-sm"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] whitespace-nowrap shrink-0 sm:text-sm"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Add Session</span>
+              <span>Tambah Sesi</span>
             </button>
           </div>
         </div>
 
         {/* Monthly Calendar Summary KPI Strip */}
-        <div className="grid grid-cols-2 rounded-xl border border-[#E6D9C8] bg-white shadow-2xs lg:grid-cols-5 lg:divide-x lg:divide-[#E6D9C8]">
-          <div className="border-b border-r border-[#E6D9C8] p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-4">
-            <p className="text-xs font-semibold text-[#897A76]">Sessions This Month</p>
+        <div className="grid grid-cols-2 rounded-xl border border-[#C8BBAA] bg-[#FFFDF8] shadow-2xs lg:grid-cols-5 lg:divide-x lg:divide-[#C8BBAA]">
+          <div className="border-b border-r border-[#C8BBAA] p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-4">
+            <p className="text-xs font-medium text-[#625C58]">Sesi Bulan Ini</p>
             <p
               data-testid="stat-month-sessions"
-              className="mt-1 font-display text-2xl tabular-nums text-[#923D52]"
+              className="mt-1 text-2xl font-bold tabular-nums text-[#8F2945]"
             >
               {monthlyStats.totalSessions}
             </p>
-            <p className="mt-0.5 text-xs text-[#897A76] tabular-nums">
-              {monthlyStats.recurringOccurrences} recurring · {monthlyStats.oneTimeSessions} one-time
+            <p className="mt-0.5 text-xs text-[#625C58] tabular-nums">
+              {monthlyStats.recurringOccurrences} rutin · {monthlyStats.oneTimeSessions} sekali
             </p>
           </div>
 
-          <div className="border-b border-[#E6D9C8] p-4 lg:border-b-0 lg:px-5 lg:py-4">
-            <p className="text-xs font-semibold text-[#897A76]">Teaching Hours</p>
+          <div className="border-b border-[#C8BBAA] p-4 lg:border-b-0 lg:px-5 lg:py-4">
+            <p className="text-xs font-medium text-[#625C58]">Jam Mengajar</p>
             <p
               data-testid="stat-month-hours"
-              className="mt-1 font-display text-2xl tabular-nums text-[#45363A]"
+              className="mt-1 text-2xl font-bold tabular-nums text-[#292626]"
             >
               {monthlyStats.totalHoursLabel}
             </p>
-            <p className="mt-0.5 text-xs tabular-nums text-[#897A76]">
-              {monthlyStats.totalMinutes} mins in {formatMonthYearTitle(currentYear, currentMonth)}
+            <p className="mt-0.5 text-xs tabular-nums text-[#625C58]">
+              {monthlyStats.totalMinutes} menit di {formatMonthYearTitle(currentYear, currentMonth)}
             </p>
           </div>
 
-          <div className="border-b border-r border-[#E6D9C8] p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-4">
-            <p className="text-xs font-semibold text-[#897A76]">Active Students</p>
+          <div className="border-b border-r border-[#C8BBAA] p-4 lg:border-b-0 lg:border-r-0 lg:px-5 lg:py-4">
+            <p className="text-xs font-medium text-[#625C58]">Siswa Aktif</p>
             <p
               data-testid="stat-month-students"
-              className="mt-1 font-display text-2xl tabular-nums text-[#45363A]"
+              className="mt-1 text-2xl font-bold tabular-nums text-[#292626]"
             >
               {monthlyStats.activeStudents}
             </p>
-            <p className="mt-0.5 text-xs text-[#897A76]">students this month</p>
+            <p className="mt-0.5 text-xs text-[#625C58]">siswa bulan ini</p>
           </div>
 
-          <div className="border-b border-[#E6D9C8] p-4 lg:border-b-0 lg:px-5 lg:py-4">
-            <p className="text-xs font-semibold text-[#897A76]">Active Institutions</p>
+          <div className="border-b border-[#C8BBAA] p-4 lg:border-b-0 lg:px-5 lg:py-4">
+            <p className="text-xs font-medium text-[#625C58]">Lembaga Aktif</p>
             <p
               data-testid="stat-month-institutions"
-              className="mt-1 font-display text-2xl tabular-nums text-[#405C48]"
+              className="mt-1 text-2xl font-bold tabular-nums text-[#315C46]"
             >
               {monthlyStats.activeInstitutions}
             </p>
-            <p className="mt-0.5 text-xs text-[#897A76]">color-coded partners</p>
+            <p className="mt-0.5 text-xs text-[#625C58]">mitra berwarna khusus</p>
           </div>
 
           <div className="col-span-2 p-4 lg:col-span-1 lg:px-5 lg:py-4">
-            <p className="text-xs font-semibold text-[#897A76]">Est. Monthly Income</p>
+            <p className="text-xs font-medium text-[#625C58]">Est. Pendapatan Bulanan</p>
             <p
               data-testid="stat-month-income"
-              className="mt-1 font-display text-xl tabular-nums text-[#923D52] xl:text-2xl"
+              className="mt-1 text-xl font-bold tabular-nums text-[#8F2945] xl:text-2xl"
             >
               {formatRupiah(monthlyStats.monthlyIncome)}
             </p>
-            <p className="mt-0.5 text-xs text-[#897A76]">from sessions this month</p>
+            <p className="mt-0.5 text-xs text-[#625C58]">dari sesi bulan ini</p>
           </div>
         </div>
       </section>
 
       {/* ==================== MONTH VIEW ==================== */}
       {viewMode === 'month' && (
-        <section aria-label="Monthly teaching calendar" className="space-y-4">
-          {/* Print header (visible only in print mode) */}
-          <div className="hidden print:flex items-baseline justify-between border-b border-[#E6D9C8] pb-2 mb-2">
+        <section aria-label="Kalender mengajar bulanan" className="space-y-4">
+          {/* Print header */}
+          <div className="hidden print:flex items-baseline justify-between border-b border-[#C8BBAA] pb-2 mb-2">
             <div>
-              <h2 className="font-display text-2xl text-[#45363A]">
+              <h2 className="text-2xl font-bold text-[#292626]">
                 My Teaching Calendar — {formatMonthYearTitle(currentYear, currentMonth)}
               </h2>
             </div>
-            <p className="text-xs text-[#897A76] tabular-nums">
-              {monthlyStats.totalSessions} sessions · {monthlyStats.totalHoursLabel}
+            <p className="text-xs text-[#625C58] tabular-nums">
+              {monthlyStats.totalSessions} sesi · {monthlyStats.totalHoursLabel}
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#E6D9C8] bg-white shadow-xs print:rounded-lg print:shadow-none">
-            {/* Weekday Header Row (Monday -> Sunday) */}
-            <div className="grid grid-cols-7 border-b border-[#E6D9C8] bg-[#FAF8F6]">
+          <div className="overflow-hidden rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] shadow-xs print:rounded-lg print:shadow-none">
+            {/* Weekday Header Row (Senin -> Minggu) */}
+            <div className="grid grid-cols-7 border-b border-[#C8BBAA] bg-[#EFE9DF]">
               {DAYS_OF_WEEK.map((day, idx) => {
                 const isWeekend = idx >= 5;
                 return (
                   <div
                     key={day}
-                    className={`border-r border-[#E6D9C8] px-2 py-2.5 text-center text-xs font-bold tracking-wide last:border-r-0 sm:px-3 ${
-                      isWeekend ? 'bg-[#F0D9D7]/30 text-[#923D52]' : 'text-[#45363A]'
+                    className={`border-r border-[#C8BBAA] px-2 py-2.5 text-center text-xs font-semibold tracking-wide last:border-r-0 sm:px-3 ${
+                      isWeekend ? 'bg-[#F7E2E7]/65 text-[#8F2945]' : 'text-[#292626]'
                     }`}
                   >
-                    {DAY_SHORT_EN[day]}
+                    {DAY_SHORT_ID[day]}
                   </div>
                 );
               })}
@@ -450,23 +449,23 @@ export function CalendarDashboardView({
                   <div
                     key={cell.date}
                     data-testid={`calendar-cell-${cell.date}`}
-                    className={`group relative flex min-h-[76px] md:min-h-[128px] flex-col border-r border-[#E6D9C8] p-1.5 transition-colors last:border-r-0 sm:p-2 ${
-                      !isLastRow ? 'border-b border-[#E6D9C8]' : ''
+                    className={`group relative flex min-h-[76px] md:min-h-[132px] flex-col border-r border-[#C8BBAA] p-1.5 transition-colors last:border-r-0 sm:p-2 ${
+                      !isLastRow ? 'border-b border-[#C8BBAA]' : ''
                     } ${
                       !cell.isCurrentMonth
-                        ? 'bg-[#FAF8F6] text-[#897A76]/70'
+                        ? 'bg-[#F4EFE6]/70 text-[#625C58]'
                         : cell.isWeekend
-                          ? 'bg-[#FCF7F7]'
-                          : 'bg-white'
+                          ? 'bg-[#FBF4F3]'
+                          : 'bg-[#FFFDF8]'
                     } ${
-                      isSelected && !isToday
-                        ? 'ring-1 ring-inset ring-[#923D52]/50 bg-[#F0D9D7]/22'
-                        : isToday
-                          ? 'bg-[#F0D9D7]/15'
+                      isToday
+                        ? 'bg-[#FAF0D2]/45 ring-1 ring-inset ring-[#E0AD42]'
+                        : isSelected
+                          ? 'ring-1 ring-inset ring-[#8F2945] bg-[#F7E2E7]/25'
                           : ''
                     }`}
                   >
-                    {/* Date Number Header (clickable to view daily schedule) */}
+                    {/* Date Number Header */}
                     <div className="flex items-center justify-between gap-1">
                       <button
                         type="button"
@@ -476,15 +475,15 @@ export function CalendarDashboardView({
                             setSelectedDayModalDate(cell.date);
                           }
                         }}
-                        aria-label={`Open daily schedule for ${formatDisplayDate(cell.date)}`}
+                        aria-label={`Buka jadwal harian untuk ${formatDisplayDate(cell.date)}`}
                         className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold tabular-nums transition-colors sm:text-sm ${
                           isToday
-                            ? 'bg-[#D99AA5]/45 text-[#923D52] ring-1 ring-[#923D52]/40'
+                            ? 'bg-[#E0AD42] text-[#292626] ring-1 ring-[#8F2945]/40'
                             : isSelected
-                              ? 'bg-[#923D52] text-white'
+                              ? 'bg-[#8F2945] text-white'
                               : cell.isCurrentMonth
-                                ? 'text-[#45363A] hover:bg-[#F0D9D7]/70 hover:text-[#923D52]'
-                                : 'text-[#897A76]/70 hover:bg-[#F0D9D7]/40'
+                                ? 'text-[#292626] hover:bg-[#F7E2E7] hover:text-[#8F2945]'
+                                : 'text-[#625C58] hover:bg-[#F7E2E7]/70'
                         }`}
                       >
                         {cell.dayNumber}
@@ -497,17 +496,19 @@ export function CalendarDashboardView({
                             onChangeAnchorDate(cell.date);
                             setSelectedDayModalDate(cell.date);
                           }}
-                          className="hidden md:inline text-[11px] font-semibold tabular-nums text-[#897A76] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#923D52]"
+                          className="hidden md:inline text-[11px] font-semibold tabular-nums text-[#625C58] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#8F2945]"
                         >
-                          {dayOccs.length} {dayOccs.length === 1 ? 'session' : 'sessions'}
+                          {dayOccs.length} sesi
                         </button>
                       )}
                     </div>
 
                     {/* Desktop Event Cards inside Cell */}
-                    <div className="mt-1.5 hidden md:flex flex-col gap-1">
+                    <div className="mt-1.5 hidden md:flex flex-col gap-1.5">
                       {visibleOccs.map((occ) => {
                         const colors = resolveInstitutionColors(occ.institutionName, institutions);
+                        const isSpecial =
+                          occ.occurrenceKind === 'extra' || occ.occurrenceKind === 'moved';
                         return (
                           <button
                             key={occ.occurrenceKey}
@@ -516,19 +517,41 @@ export function CalendarDashboardView({
                             style={{
                               backgroundColor: colors.bgHex,
                               color: colors.textHex,
-                              borderColor: colors.borderHex,
+                              borderColor: isSpecial ? '#E0AD42' : colors.borderHex,
                             }}
-                            aria-label={`${occ.studentName}, ${occ.institutionName}, ${occ.startTime} to ${occ.endTime}`}
-                            className="flex w-full items-center justify-between gap-1 rounded-md border px-1.5 py-1 text-left transition-transform duration-150 hover:scale-[1.01] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-[#923D52]"
+                            aria-label={`${occ.studentName}, ${occ.institutionName}, ${occ.startTime} sampai ${occ.endTime}`}
+                            className={`flex w-full items-center justify-between gap-1 rounded-md border px-2 py-1 text-left transition-transform duration-150 hover:scale-[1.01] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-[#8F2945] ${
+                              isSpecial ? 'ring-1 ring-[#E0AD42]' : ''
+                            }`}
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1 truncate text-[11px] font-bold leading-tight">
-                                {occ.sessionType === 'recurring' && (
-                                  <Repeat className="h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
+                              <div className="flex items-center justify-between gap-1 text-[11px] font-bold leading-tight">
+                                <div className="flex items-center gap-1 min-w-0">
+                                  {occ.occurrenceKind === 'extra' ? (
+                                    <CalendarPlus
+                                      className="h-3 w-3 shrink-0 text-[#9B6B08]"
+                                      aria-hidden="true"
+                                    />
+                                  ) : occ.occurrenceKind === 'moved' ? (
+                                    <ArrowRight
+                                      className="h-3 w-3 shrink-0 text-[#9B6B08]"
+                                      aria-hidden="true"
+                                    />
+                                  ) : occ.sessionType === 'recurring' ? (
+                                    <Repeat
+                                      className="h-2.5 w-2.5 shrink-0 text-[#315C46]"
+                                      aria-hidden="true"
+                                    />
+                                  ) : null}
+                                  <span className="truncate">{occ.studentName}</span>
+                                </div>
+                                {isSpecial && (
+                                  <span className="shrink-0 rounded bg-[#E0AD42] px-1 py-px text-[9px] font-bold text-[#292626]">
+                                    {occ.occurrenceKind === 'extra' ? 'Ekstra' : 'Pindah'}
+                                  </span>
                                 )}
-                                <span className="truncate">{occ.studentName}</span>
                               </div>
-                              <div className="truncate text-[10px] font-semibold opacity-85 tabular-nums leading-tight">
+                              <div className="truncate text-[10px] font-semibold tabular-nums leading-tight">
                                 {occ.startTime} · {occ.institutionName}
                               </div>
                             </div>
@@ -543,9 +566,9 @@ export function CalendarDashboardView({
                             onChangeAnchorDate(cell.date);
                             setSelectedDayModalDate(cell.date);
                           }}
-                          className="mt-0.5 rounded px-1.5 py-0.5 text-left text-[11px] font-bold text-[#923D52] hover:bg-[#F0D9D7]/60"
+                          className="mt-0.5 rounded px-1.5 py-0.5 text-left text-[11px] font-bold text-[#8F2945] hover:bg-[#F7E2E7]"
                         >
-                          +{hiddenCount} more
+                          +{hiddenCount} lainnya
                         </button>
                       )}
                     </div>
@@ -555,17 +578,21 @@ export function CalendarDashboardView({
                       <div className="mt-auto flex flex-wrap items-center gap-1 pt-1 md:hidden">
                         {dayOccs.slice(0, 4).map((occ) => {
                           const colors = resolveInstitutionColors(occ.institutionName, institutions);
+                          const isSpecial =
+                            occ.occurrenceKind === 'extra' || occ.occurrenceKind === 'moved';
                           return (
                             <span
                               key={occ.occurrenceKey}
-                              style={{ backgroundColor: colors.swatchHex }}
-                              className="h-1.5 w-1.5 rounded-full"
+                              style={{
+                                backgroundColor: isSpecial ? '#E0AD42' : colors.swatchHex,
+                              }}
+                              className="h-2 w-2 rounded-full"
                               aria-hidden="true"
                             />
                           );
                         })}
                         {dayOccs.length > 4 && (
-                          <span className="text-[9px] font-bold text-[#923D52]">
+                          <span className="text-[10px] font-bold text-[#8F2945]">
                             +{dayOccs.length - 4}
                           </span>
                         )}
@@ -577,33 +604,35 @@ export function CalendarDashboardView({
             </div>
           </div>
 
-          {/* Mobile Selected Day Agenda Panel (below compact grid on mobile) */}
-          <div className="md:hidden rounded-2xl border border-[#E6D9C8] bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-[#E6D9C8] pb-2.5">
+          {/* Mobile Selected Day Agenda Panel */}
+          <div className="md:hidden rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-[#C8BBAA] pb-2.5">
               <div>
-                <p className="text-xs font-semibold text-[#897A76]">Selected Date</p>
-                <h2 className="font-display text-lg text-[#45363A]">
+                <p className="text-xs font-medium text-[#625C58]">Tanggal Dipilih</p>
+                <h2 className="text-lg font-bold text-[#292626]">
                   {formatDisplayDate(anchorDate)}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onGoToAddSession(anchorDate)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#923D52] px-3 py-1.5 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#8F2945] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add</span>
+                <span>Tambah</span>
               </button>
             </div>
 
             {selectedDayOccurrences.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[#897A76]">
-                No teaching sessions scheduled on this date.
+              <p className="py-4 text-center text-xs text-[#625C58]">
+                Belum ada jadwal mengajar pada tanggal ini.
               </p>
             ) : (
               <div className="space-y-2">
                 {selectedDayOccurrences.map((occ) => {
                   const colors = resolveInstitutionColors(occ.institutionName, institutions);
+                  const isSpecial =
+                    occ.occurrenceKind === 'extra' || occ.occurrenceKind === 'moved';
                   return (
                     <button
                       key={occ.occurrenceKey}
@@ -612,14 +641,21 @@ export function CalendarDashboardView({
                       style={{
                         backgroundColor: colors.bgHex,
                         color: colors.textHex,
-                        borderColor: colors.borderHex,
+                        borderColor: isSpecial ? '#E0AD42' : colors.borderHex,
                       }}
                       className="flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold">{occ.studentName}</p>
-                        <p className="truncate text-xs opacity-85">
-                          {occ.institutionName} · {occ.sessionType === 'recurring' ? 'Recurring' : 'One-Time'}
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-bold">{occ.studentName}</p>
+                          {isSpecial && (
+                            <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[10px] font-bold text-[#292626]">
+                              {occ.occurrenceKind === 'extra' ? 'Tambahan' : 'Dipindah'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-xs font-medium">
+                          {occ.institutionName} · {occ.sessionType === 'recurring' ? 'Rutin' : 'Sekali'}
                         </p>
                       </div>
                       <span className="text-xs font-bold tabular-nums shrink-0">
@@ -632,15 +668,15 @@ export function CalendarDashboardView({
             )}
           </div>
 
-          {/* Institution Legend Footer */}
+          {/* Institution & Indicator Legend Footer */}
           {institutions.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6D9C8] bg-white px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                <span className="font-semibold text-[#897A76]">Institutions:</span>
+                <span className="font-semibold text-[#625C58]">Lembaga:</span>
                 {institutions.map((inst) => {
                   const colors = resolveInstitutionColors(inst.name, institutions);
                   return (
-                    <span key={inst.key} className="inline-flex items-center gap-1.5 text-[#45363A]">
+                    <span key={inst.key} className="inline-flex items-center gap-1.5 text-[#292626]">
                       <span
                         style={{ backgroundColor: colors.swatchHex }}
                         className="h-2.5 w-2.5 rounded-[2px] shrink-0"
@@ -651,10 +687,19 @@ export function CalendarDashboardView({
                   );
                 })}
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[#897A76]">
-                <Repeat className="h-3 w-3 text-[#405C48]" aria-hidden="true" />
-                <span>Recurring series</span>
-              </span>
+              <div className="flex flex-wrap items-center gap-4 text-[#292626]">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Repeat className="h-3.5 w-3.5 text-[#315C46]" aria-hidden="true" />
+                  <span>Jadwal rutin</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 rounded-[2px] bg-[#E0AD42] border border-[#9B6B08]"
+                  />
+                  <span>Tanggal tambahan / pindahan</span>
+                </span>
+              </div>
             </div>
           )}
         </section>
@@ -662,49 +707,47 @@ export function CalendarDashboardView({
 
       {/* ==================== WEEK VIEW (16:9 TIMETABLE FOR SELECTED WEEK) ==================== */}
       {viewMode === 'week' && (
-        <section aria-label="Weekly teaching schedule" className="space-y-3 print:space-y-0">
-          <div className="overflow-x-auto rounded-2xl border border-[#E6D9C8] bg-white shadow-xs print:overflow-visible print:rounded-lg print:shadow-none">
+        <section aria-label="Jadwal mengajar mingguan" className="space-y-3 print:space-y-0">
+          <div className="overflow-x-auto rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] shadow-xs print:overflow-visible print:rounded-lg print:shadow-none">
             <div
               data-testid="weekly-timetable-slide"
-              className="flex min-w-[860px] flex-col bg-white aspect-[16/9] print:min-w-0 print:w-full"
+              className="flex min-w-[860px] flex-col bg-[#FFFDF8] aspect-[16/9] print:min-w-0 print:w-full"
             >
               {/* Slide Header Band */}
-              <div className="flex items-center justify-between border-b border-[#E6D9C8] bg-[#923D52] px-6 py-3.5 text-white shrink-0">
+              <div className="flex items-center justify-between border-b border-[#C8BBAA] bg-[#8F2945] px-6 py-3.5 text-white shrink-0">
                 <div className="flex items-baseline gap-3">
-                  <h2 className="font-display text-lg sm:text-xl">My Teaching Calendar</h2>
-                  <span className="font-accent text-sm italic text-[#F0D9D7]">
+                  <h2 className="text-lg font-bold sm:text-xl">My Teaching Calendar</h2>
+                  <span className="text-sm font-medium text-[#FAF0D2]">
                     {formatDisplayDate(weekDates[0])} – {formatDisplayDate(weekDates[6])}
                   </span>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-[#F0D9D7] tabular-nums">
+                <div className="flex items-center gap-3 text-xs text-white tabular-nums">
                   <span>
-                    <strong className="text-white">{weekOccurrences.length}</strong> sessions this week
+                    <strong className="text-[#E0AD42]">{weekOccurrences.length}</strong> sesi minggu ini
                   </span>
                 </div>
               </div>
 
-              {/* Column Headers: Time + Mon..Sun with actual dates */}
-              <div className="grid grid-cols-[62px_repeat(7,minmax(0,1fr))] border-b border-[#E6D9C8] bg-[#FAF8F6] shrink-0">
-                <div className="flex items-center justify-center border-r border-[#E6D9C8] py-2 text-[11px] font-bold text-[#897A76]">
-                  Time
+              {/* Column Headers: Jam + Sen..Min */}
+              <div className="grid grid-cols-[62px_repeat(7,minmax(0,1fr))] border-b border-[#C8BBAA] bg-[#EFE9DF] shrink-0">
+                <div className="flex items-center justify-center border-r border-[#C8BBAA] py-2 text-xs font-semibold text-[#625C58]">
+                  Jam
                 </div>
                 {weekDates.map((dateStr, idx) => {
                   const parts = parseDateParts(dateStr)!;
-                  const dayLabel = DAY_SHORT_EN[DAYS_OF_WEEK[idx]];
+                  const dayLabel = DAY_SHORT_ID[DAYS_OF_WEEK[idx]];
                   const isToday = dateStr === todayDate;
                   return (
                     <div
                       key={dateStr}
-                      className={`flex items-center justify-between border-r border-[#E6D9C8] px-2.5 py-2 last:border-r-0 ${
-                        idx >= 5 ? 'bg-[#F0D9D7]/25' : ''
+                      className={`flex items-center justify-between border-r border-[#C8BBAA] px-2.5 py-2 last:border-r-0 ${
+                        idx >= 5 ? 'bg-[#F7E2E7]/60' : ''
                       }`}
                     >
-                      <span className="text-xs font-bold text-[#45363A]">{dayLabel}</span>
+                      <span className="text-xs font-bold text-[#292626]">{dayLabel}</span>
                       <span
                         className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums ${
-                          isToday
-                            ? 'bg-[#923D52] text-white'
-                            : 'text-[#897A76]'
+                          isToday ? 'bg-[#E0AD42] text-[#292626]' : 'text-[#625C58]'
                         }`}
                       >
                         {parts.day}
@@ -726,7 +769,7 @@ export function CalendarDashboardView({
                 return (
                   <div className="relative flex-1 min-h-[420px] grid grid-cols-[62px_repeat(7,minmax(0,1fr))] overflow-hidden print:min-h-0">
                     {/* Left Hour Gutter */}
-                    <div className="relative border-r border-[#E6D9C8] bg-[#FAF8F6]">
+                    <div className="relative border-r border-[#C8BBAA] bg-[#EFE9DF]">
                       {hourTicks.map((hour, idx) => {
                         const topPercent = (idx / totalHoursSpan) * 100;
                         const isFirst = idx === 0;
@@ -743,7 +786,7 @@ export function CalendarDashboardView({
                                   : '-translate-y-1/2'
                             }`}
                           >
-                            <span className="bg-white/95 px-1 text-[10px] font-semibold tabular-nums text-[#897A76]">
+                            <span className="bg-[#FFFDF8] px-1 text-[11px] font-semibold tabular-nums text-[#625C58]">
                               {String(hour).padStart(2, '0')}:00
                             </span>
                           </div>
@@ -757,8 +800,8 @@ export function CalendarDashboardView({
                       return (
                         <div
                           key={dateStr}
-                          className={`relative border-r border-[#E6D9C8]/80 last:border-r-0 ${
-                            colIdx >= 5 ? 'bg-[#F0D9D7]/10' : ''
+                          className={`relative border-r border-[#C8BBAA] last:border-r-0 ${
+                            colIdx >= 5 ? 'bg-[#FBF4F3]' : ''
                           }`}
                         >
                           {hourTicks.slice(0, -1).map((hour, idx) => {
@@ -768,11 +811,11 @@ export function CalendarDashboardView({
                               <div key={hour}>
                                 <div
                                   style={{ top: `${topPercent}%` }}
-                                  className="pointer-events-none absolute inset-x-0 border-t border-[#E6D9C8]/75"
+                                  className="pointer-events-none absolute inset-x-0 border-t border-[#C8BBAA]/75"
                                 />
                                 <div
                                   style={{ top: `${halfPercent}%` }}
-                                  className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#E6D9C8]/45"
+                                  className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#C8BBAA]/55"
                                 />
                               </div>
                             );
@@ -791,6 +834,8 @@ export function CalendarDashboardView({
                             );
                             const colors = resolveInstitutionColors(occ.institutionName, institutions);
                             const isCompact = duration <= 70;
+                            const isSpecial =
+                              occ.occurrenceKind === 'extra' || occ.occurrenceKind === 'moved';
 
                             return (
                               <button
@@ -802,23 +847,30 @@ export function CalendarDashboardView({
                                   height: `calc(${heightPercent}% - 3px)`,
                                   backgroundColor: colors.bgHex,
                                   color: colors.textHex,
-                                  borderColor: colors.borderHex,
+                                  borderColor: isSpecial ? '#E0AD42' : colors.borderHex,
                                 }}
-                                aria-label={`${occ.studentName}, ${occ.institutionName}, ${occ.startTime} to ${occ.endTime}`}
+                                aria-label={`${occ.studentName}, ${occ.institutionName}, ${occ.startTime} sampai ${occ.endTime}`}
                                 className={`absolute inset-x-1 flex flex-col justify-between overflow-hidden rounded-lg border px-2 text-left transition-transform duration-150 hover:z-10 hover:scale-[1.01] hover:shadow-xs ${
                                   isCompact ? 'py-0.5' : 'py-1.5'
-                                }`}
+                                } ${isSpecial ? 'ring-1 ring-[#E0AD42]' : ''}`}
                               >
                                 <div className="min-w-0 w-full">
                                   <div className="flex items-center justify-between gap-1">
                                     <span className="truncate text-[11px] font-bold leading-tight">
                                       {occ.studentName}
                                     </span>
-                                    {occ.sessionType === 'recurring' && (
-                                      <Repeat className="h-2.5 w-2.5 shrink-0 opacity-75" aria-hidden="true" />
-                                    )}
+                                    {isSpecial ? (
+                                      <span className="rounded bg-[#E0AD42] px-1 text-[9px] font-bold text-[#292626] shrink-0">
+                                        {occ.occurrenceKind === 'extra' ? 'Ekstra' : 'Pindah'}
+                                      </span>
+                                    ) : occ.sessionType === 'recurring' ? (
+                                      <Repeat
+                                        className="h-2.5 w-2.5 shrink-0 text-[#315C46]"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
                                   </div>
-                                  <div className="truncate text-[10px] font-semibold opacity-85 leading-tight">
+                                  <div className="truncate text-[10px] font-semibold leading-tight">
                                     {isCompact
                                       ? `${occ.startTime}–${occ.endTime} · ${occ.institutionName}`
                                       : occ.institutionName}
@@ -826,7 +878,7 @@ export function CalendarDashboardView({
                                 </div>
 
                                 {!isCompact && (
-                                  <div className="truncate text-[10px] font-semibold tabular-nums opacity-85 leading-none">
+                                  <div className="truncate text-[10px] font-semibold tabular-nums leading-none">
                                     {occ.startTime}–{occ.endTime}
                                   </div>
                                 )}
@@ -846,15 +898,15 @@ export function CalendarDashboardView({
 
       {/* ==================== AGENDA VIEW ==================== */}
       {viewMode === 'agenda' && (
-        <section aria-label="Chronological teaching agenda" className="space-y-4">
+        <section aria-label="Agenda mengajar kronologis" className="space-y-4">
           {agendaGroups.length === 0 ? (
-            <div className="rounded-2xl border border-[#E6D9C8] bg-white px-6 py-14 text-center">
+            <div className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-14 text-center">
               <BotanicalEmptyIllustration className="mx-auto h-20 w-28" />
-              <p className="mt-2 font-display text-xl text-[#45363A]">
-                No Sessions in {formatMonthYearTitle(currentYear, currentMonth)}
+              <p className="mt-2 text-xl font-bold text-[#292626]">
+                Tidak Ada Sesi di {formatMonthYearTitle(currentYear, currentMonth)}
               </p>
-              <p className="mt-1 text-sm text-[#897A76]">
-                Navigate to another month or add a new teaching session.
+              <p className="mt-1 text-sm text-[#625C58]">
+                Pindah ke bulan lain atau tambahkan sesi mengajar baru.
               </p>
             </div>
           ) : (
@@ -864,24 +916,26 @@ export function CalendarDashboardView({
                 return (
                   <div
                     key={group.date}
-                    className="overflow-hidden rounded-2xl border border-[#E6D9C8] bg-white shadow-2xs"
+                    className="overflow-hidden rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] shadow-2xs"
                   >
-                    <div className="flex items-center justify-between border-b border-[#E6D9C8] bg-[#FAF8F6] px-5 py-3">
+                    <div className="flex items-center justify-between border-b border-[#C8BBAA] bg-[#EFE9DF] px-5 py-3">
                       <div className="flex items-center gap-2.5">
-                        <CalendarIcon className="h-4 w-4 text-[#923D52]" aria-hidden="true" />
-                        <h2 className="font-display text-lg text-[#45363A]">
+                        <CalendarIcon className="h-4 w-4 text-[#8F2945]" aria-hidden="true" />
+                        <h2 className="text-base font-semibold text-[#292626]">
                           {formatDisplayDate(group.date)}
                         </h2>
                         {isToday && (
-                          <span className="text-xs font-bold text-[#923D52]">· Today</span>
+                          <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-xs font-bold text-[#292626]">
+                            Hari Ini
+                          </span>
                         )}
                       </div>
-                      <span className="text-xs font-semibold tabular-nums text-[#897A76]">
-                        {group.items.length} {group.items.length === 1 ? 'session' : 'sessions'}
+                      <span className="text-xs font-semibold tabular-nums text-[#625C58]">
+                        {group.items.length} sesi
                       </span>
                     </div>
 
-                    <div className="divide-y divide-[#E6D9C8]/70">
+                    <div className="divide-y divide-[#C8BBAA]">
                       {group.items.map((occ) => {
                         const colors = resolveInstitutionColors(occ.institutionName, institutions);
                         return (
@@ -889,7 +943,7 @@ export function CalendarDashboardView({
                             key={occ.occurrenceKey}
                             type="button"
                             onClick={() => setSelectedOccurrence(occ)}
-                            className="flex w-full flex-col gap-2 px-5 py-3.5 text-left transition-colors hover:bg-[#FAF8F6] sm:flex-row sm:items-center sm:justify-between"
+                            className="flex w-full flex-col gap-2 px-5 py-3.5 text-left transition-colors hover:bg-[#F4EFE6]/60 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div className="flex items-start gap-3.5 min-w-0">
                               <span
@@ -902,40 +956,50 @@ export function CalendarDashboardView({
                               />
                               <div className="min-w-0 space-y-0.5">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-bold text-[#45363A]">
+                                  <span className="text-sm font-bold text-[#292626]">
                                     {occ.studentName}
                                   </span>
-                                  <span className="text-xs font-semibold text-[#897A76]">
+                                  <span className="text-xs font-semibold text-[#625C58]">
                                     · {occ.institutionName}
                                   </span>
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#405C48]">
-                                    {occ.sessionType === 'recurring' ? (
-                                      <>
-                                        · <Repeat className="h-3 w-3" aria-hidden="true" /> Recurring
-                                      </>
-                                    ) : (
-                                      '· One-Time'
-                                    )}
-                                  </span>
+                                  {occ.occurrenceKind === 'extra' ? (
+                                    <span className="rounded bg-[#FAF0D2] border border-[#E0AD42] px-1.5 py-0.5 text-xs font-semibold text-[#6B4907]">
+                                      Tanggal Tambahan
+                                    </span>
+                                  ) : occ.occurrenceKind === 'moved' ? (
+                                    <span className="rounded bg-[#FAF0D2] border border-[#E0AD42] px-1.5 py-0.5 text-xs font-semibold text-[#6B4907]">
+                                      Dipindah
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#315C46]">
+                                      {occ.sessionType === 'recurring' ? (
+                                        <>
+                                          · <Repeat className="h-3 w-3" aria-hidden="true" /> Rutin
+                                        </>
+                                      ) : (
+                                        <span className="text-[#8F2945]">· Sekali</span>
+                                      )}
+                                    </span>
+                                  )}
                                 </div>
                                 {occ.notes && (
-                                  <p className="truncate text-xs text-[#897A76]">{occ.notes}</p>
+                                  <p className="truncate text-xs text-[#625C58]">{occ.notes}</p>
                                 )}
                               </div>
                             </div>
 
                             <div className="flex items-center gap-4 pl-7 sm:pl-0 shrink-0">
                               {occ.price !== undefined && (
-                                <span className="text-xs font-bold tabular-nums text-[#923D52]">
+                                <span className="text-xs font-bold tabular-nums text-[#8F2945]">
                                   {formatRupiah(occ.price)}
                                 </span>
                               )}
-                              <div className="flex items-center gap-1.5 text-xs font-bold tabular-nums text-[#45363A]">
-                                <Clock className="h-3.5 w-3.5 text-[#C4A36A]" aria-hidden="true" />
+                              <div className="flex items-center gap-1.5 text-xs font-bold tabular-nums text-[#292626]">
+                                <Clock className="h-3.5 w-3.5 text-[#315C46]" aria-hidden="true" />
                                 <span>
                                   {occ.startTime} – {occ.endTime}
                                 </span>
-                                <span className="font-normal text-[#897A76]">
+                                <span className="font-normal text-[#625C58]">
                                   ({formatDurationLabel(occ.durationMinutes)})
                                 </span>
                               </div>
@@ -952,31 +1016,31 @@ export function CalendarDashboardView({
         </section>
       )}
 
-      {/* Daily Schedule Drawer / Modal (when clicking a date cell or "+ more") */}
+      {/* Daily Schedule Drawer / Modal */}
       {selectedDayModalDate && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="daily-schedule-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#45363A]/45 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/50 p-4 backdrop-blur-[2px]"
           onClick={() => setSelectedDayModalDate(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[#E6D9C8] bg-white p-6 shadow-xl max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-lg rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl max-h-[85vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[#E6D9C8] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[#C8BBAA] pb-4">
               <div>
-                <p className="font-accent text-sm italic text-[#923D52]">Daily Schedule</p>
-                <h2 id="daily-schedule-title" className="font-display text-2xl text-[#45363A]">
+                <p className="text-xs font-semibold text-[#8F2945]">Jadwal Harian</p>
+                <h2 id="daily-schedule-title" className="text-2xl font-bold text-[#292626]">
                   {formatDisplayDate(selectedDayModalDate)}
                 </h2>
               </div>
               <button
                 type="button"
-                aria-label="Close daily schedule"
+                aria-label="Tutup jadwal harian"
                 onClick={() => setSelectedDayModalDate(null)}
-                className="rounded-lg p-1.5 text-[#897A76] hover:bg-[#F0D9D7]/60 hover:text-[#923D52]"
+                className="rounded-lg p-1.5 text-[#625C58] hover:bg-[#F7E2E7] hover:text-[#8F2945]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -985,16 +1049,18 @@ export function CalendarDashboardView({
             <div className="mt-4 space-y-2.5">
               {selectedDayOccurrences.length === 0 ? (
                 <div className="py-8 text-center">
-                  <p className="text-sm font-semibold text-[#45363A]">
-                    No sessions scheduled on this date
+                  <p className="text-sm font-semibold text-[#292626]">
+                    Belum ada jadwal pada tanggal ini
                   </p>
-                  <p className="mt-1 text-xs text-[#897A76]">
-                    Enjoy your open time, or schedule a new one-time or recurring lesson.
+                  <p className="mt-1 text-xs text-[#625C58]">
+                    Nikmati waktu luang Anda, atau jadwalkan sesi baru satu kali maupun rutin.
                   </p>
                 </div>
               ) : (
                 selectedDayOccurrences.map((occ) => {
                   const colors = resolveInstitutionColors(occ.institutionName, institutions);
+                  const isSpecial =
+                    occ.occurrenceKind === 'extra' || occ.occurrenceKind === 'moved';
                   return (
                     <button
                       key={occ.occurrenceKey}
@@ -1006,19 +1072,24 @@ export function CalendarDashboardView({
                       style={{
                         backgroundColor: colors.bgHex,
                         color: colors.textHex,
-                        borderColor: colors.borderHex,
+                        borderColor: isSpecial ? '#E0AD42' : colors.borderHex,
                       }}
                       className="flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-transform hover:scale-[1.01]"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                          {occ.sessionType === 'recurring' && (
-                            <Repeat className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {occ.sessionType === 'recurring' && !isSpecial && (
+                            <Repeat className="h-3.5 w-3.5 shrink-0 text-[#315C46]" aria-hidden="true" />
                           )}
                           <span className="truncate text-sm font-bold">{occ.studentName}</span>
+                          {isSpecial && (
+                            <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[10px] font-bold text-[#292626]">
+                              {occ.occurrenceKind === 'extra' ? 'Tambahan' : 'Dipindah'}
+                            </span>
+                          )}
                         </div>
-                        <p className="truncate text-xs opacity-90">
-                          {occ.institutionName} · {occ.sessionType === 'recurring' ? 'Recurring' : 'One-Time'}
+                        <p className="truncate text-xs font-medium">
+                          {occ.institutionName} · {occ.sessionType === 'recurring' ? 'Rutin' : 'Sekali'}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
@@ -1026,7 +1097,7 @@ export function CalendarDashboardView({
                           {occ.startTime} – {occ.endTime}
                         </p>
                         {occ.price !== undefined && (
-                          <p className="text-[11px] font-semibold tabular-nums opacity-85">
+                          <p className="text-[11px] font-semibold tabular-nums">
                             {formatRupiah(occ.price)}
                           </p>
                         )}
@@ -1037,7 +1108,7 @@ export function CalendarDashboardView({
               )}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E6D9C8] pt-4">
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#C8BBAA] pt-4">
               <button
                 type="button"
                 onClick={() => {
@@ -1045,17 +1116,17 @@ export function CalendarDashboardView({
                   setSelectedDayModalDate(null);
                   onGoToAddSession(d);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#923D52] px-4 py-2 text-xs font-bold text-white hover:bg-[#7D3245]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add Session on This Date</span>
+                <span>Tambah Sesi di Tanggal Ini</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDayModalDate(null)}
-                className="rounded-lg border border-[#DDD0BE] bg-white px-4 py-2 text-xs font-semibold text-[#45363A]"
+                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#292626]"
               >
-                Close
+                Tutup
               </button>
             </div>
           </div>
@@ -1066,11 +1137,10 @@ export function CalendarDashboardView({
       {selectedOccurrence && (
         <SessionDetailModal
           occurrence={selectedOccurrence}
-          allSessions={sessions}
           institutions={institutions}
           onClose={() => setSelectedOccurrence(null)}
           onEditEntireSeries={onEditEntireSeries}
-          onUpdateSingleOccurrence={onUpdateSingleOccurrence}
+          onUpdateOrMoveSingleOccurrence={onUpdateOrMoveSingleOccurrence}
           onCancelSingleOccurrence={onCancelSingleOccurrence}
           onDeleteSingleOccurrence={onDeleteSingleOccurrence}
           onDeleteEntireSeries={onDeleteEntireSeries}

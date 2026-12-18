@@ -10,24 +10,24 @@ export const DAYS_OF_WEEK = [
 
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 
-export const DAY_SHORT_EN: Record<DayOfWeek, string> = {
-  Senin: 'Mon',
-  Selasa: 'Tue',
-  Rabu: 'Wed',
-  Kamis: 'Thu',
-  Jumat: 'Fri',
-  Sabtu: 'Sat',
-  Minggu: 'Sun',
+export const DAY_SHORT_ID: Record<DayOfWeek, string> = {
+  Senin: 'Sen',
+  Selasa: 'Sel',
+  Rabu: 'Rab',
+  Kamis: 'Kam',
+  Jumat: 'Jum',
+  Sabtu: 'Sab',
+  Minggu: 'Min',
 };
 
-export const DAY_FULL_EN: Record<DayOfWeek, string> = {
-  Senin: 'Monday',
-  Selasa: 'Tuesday',
-  Rabu: 'Wednesday',
-  Kamis: 'Thursday',
-  Jumat: 'Friday',
-  Sabtu: 'Saturday',
-  Minggu: 'Sunday',
+export const DAY_FULL_ID: Record<DayOfWeek, string> = {
+  Senin: 'Senin',
+  Selasa: 'Selasa',
+  Rabu: 'Rabu',
+  Kamis: 'Kamis',
+  Jumat: 'Jumat',
+  Sabtu: 'Sabtu',
+  Minggu: 'Minggu',
 };
 
 export type DurationPreset = '60' | '90' | '120' | 'custom';
@@ -66,6 +66,22 @@ export interface OccurrenceOverride {
   cancelled?: boolean;
 }
 
+export type OccurrenceKind = 'regular' | 'extra' | 'moved';
+
+export interface ExtraDateEntry {
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  durationMinutes: number;
+  studentName?: string;
+  institutionName?: string;
+  price?: number;
+  notes?: string;
+  kind: 'extra' | 'moved';
+  movedFromDate?: string; // Original regular date when moved
+  cancelled?: boolean;
+}
+
 export interface CalendarSession {
   id: string;
   studentName: string;
@@ -82,10 +98,12 @@ export interface CalendarSession {
   intervalWeeks: number;
   /** Optional YYYY-MM-DD end date for recurring sessions; undefined = ongoing */
   endDate?: string;
-  /** Specific dates removed/cancelled from a recurring series */
+  /** Specific regular dates moved/removed from a recurring series */
   excludedDates?: string[];
-  /** Per-date overrides when editing/cancelling a single occurrence of a recurring series */
+  /** Per-date overrides when editing/cancelling a single regular occurrence */
   overrides?: Record<string, OccurrenceOverride>;
+  /** Individual extra dates or moved occurrences stored separately from recurring rules */
+  extraDates?: ExtraDateEntry[];
   price?: number;
   notes?: string;
   /** Active vs paused/holiday (for legacy holiday students & pausing series/sessions) */
@@ -104,6 +122,8 @@ export interface MaterializedOccurrence {
   studentName: string;
   institutionName: string;
   sessionType: SessionType;
+  occurrenceKind: OccurrenceKind;
+  movedFromDate?: string;
   startTime: string;
   endTime: string;
   durationMinutes: number;
