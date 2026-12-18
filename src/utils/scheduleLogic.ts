@@ -417,10 +417,7 @@ export function doesSessionOccurOnDate(session: CalendarSession, targetDate: str
     return false;
   }
 
-  if (
-    session.sessionType === 'recurring' &&
-    session.extraDates?.some((entry) => entry.date === targetDate)
-  ) {
+  if (session.extraDates?.some((entry) => entry.date === targetDate)) {
     return true;
   }
 
@@ -439,41 +436,39 @@ export function buildOccurrenceForDate(
     return null;
   }
 
-  if (session.sessionType === 'recurring') {
-    const extra = session.extraDates?.find((e) => e.date === date);
-    if (extra) {
-      const durationMinutes =
-        extra.durationMinutes > 0
-          ? extra.durationMinutes
-          : calculateDurationMinutes(extra.startTime, extra.endTime);
-      const isCancelled = Boolean(session.isCancelled || extra.cancelled);
-      const isCompleted =
-        !isCancelled &&
-        (date < referenceNow.todayDate ||
-          (date === referenceNow.todayDate && extra.endTime <= referenceNow.nowTime));
+  const extra = session.extraDates?.find((e) => e.date === date);
+  if (extra) {
+    const durationMinutes =
+      extra.durationMinutes > 0
+        ? extra.durationMinutes
+        : calculateDurationMinutes(extra.startTime, extra.endTime);
+    const isCancelled = Boolean(session.isCancelled || extra.cancelled);
+    const isCompleted =
+      !isCancelled &&
+      (date < referenceNow.todayDate ||
+        (date === referenceNow.todayDate && extra.endTime <= referenceNow.nowTime));
 
-      return {
-        occurrenceKey: `${session.id}__${date}`,
-        sessionId: session.id,
-        date,
-        dayOfWeek: getDayOfWeekFromDate(date),
-        studentName: extra.studentName ?? session.studentName,
-        institutionName: extra.institutionName ?? session.institutionName,
-        sessionType: session.sessionType,
-        occurrenceKind: extra.kind,
-        movedFromDate: extra.movedFromDate,
-        startTime: extra.startTime,
-        endTime: extra.endTime,
-        durationMinutes,
-        price: extra.price !== undefined ? extra.price : session.price,
-        notes: extra.notes !== undefined ? extra.notes : session.notes,
-        isActive: session.isActive,
-        isCancelled,
-        isOverridden: true,
-        isCompleted,
-        sourceSession: session,
-      };
-    }
+    return {
+      occurrenceKey: `${session.id}__${date}`,
+      sessionId: session.id,
+      date,
+      dayOfWeek: getDayOfWeekFromDate(date),
+      studentName: extra.studentName ?? session.studentName,
+      institutionName: extra.institutionName ?? session.institutionName,
+      sessionType: session.sessionType,
+      occurrenceKind: extra.kind,
+      movedFromDate: extra.movedFromDate,
+      startTime: extra.startTime,
+      endTime: extra.endTime,
+      durationMinutes,
+      price: extra.price !== undefined ? extra.price : session.price,
+      notes: extra.notes !== undefined ? extra.notes : session.notes,
+      isActive: session.isActive,
+      isCancelled,
+      isOverridden: true,
+      isCompleted,
+      sourceSession: session,
+    };
   }
 
   if (!doesSessionMatchRegularPattern(session, date)) {
@@ -542,10 +537,23 @@ export function expandSessionsInRange(
     }
 
     if (session.sessionType === 'one-time') {
+      const seenOneTimeDates = new Set<string>();
       if (session.date >= rangeStartDate && session.date <= rangeEndDate) {
+        seenOneTimeDates.add(session.date);
         const occ = buildOccurrenceForDate(session, session.date, referenceNow);
         if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
           results.push(occ);
+        }
+      }
+      if (session.extraDates && session.extraDates.length > 0) {
+        for (const extra of session.extraDates) {
+          if (extra.date < rangeStartDate || extra.date > rangeEndDate) continue;
+          if (seenOneTimeDates.has(extra.date)) continue;
+          seenOneTimeDates.add(extra.date);
+          const occ = buildOccurrenceForDate(session, extra.date, referenceNow);
+          if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
+            results.push(occ);
+          }
         }
       }
       continue;
@@ -652,10 +660,13 @@ export function findCalendarConflict(
       candidateOccurrences = [occ];
     }
   } else if (candidate.sessionType === 'one-time') {
-    const occ = buildOccurrenceForDate(candidate, candidate.date);
-    if (occ && !occ.isCancelled) {
-      candidateOccurrences = [occ];
+    let minDate = candidate.date;
+    let maxDate = candidate.date;
+    for (const extra of candidate.extraDates ?? []) {
+      if (extra.date < minDate) minDate = extra.date;
+      if (extra.date > maxDate) maxDate = extra.date;
     }
+    candidateOccurrences = expandSessionsInRange([candidate], minDate, maxDate);
   } else {
     const horizonDays = options.horizonDays ?? Math.max(365, candidate.intervalWeeks * 90);
     const horizonEnd = addDaysToDateString(candidate.date, horizonDays);
@@ -916,6 +927,13 @@ export function createCalendarSessionFromDraft(
       )
     : [getDayOfWeekFromDate(input.date)];
 
+  const normalizedExtras =
+    !isRecurring && input.extraDates && input.extraDates.length > 0
+      ? [...input.extraDates]
+          .filter((e) => e.date !== input.date && isValidDateString(e.date))
+          .sort((a, b) => a.date.localeCompare(b.date))
+      : undefined;
+
   return {
     id: id ?? `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     studentName: input.studentName.trim(),
@@ -928,6 +946,7 @@ export function createCalendarSessionFromDraft(
     daysOfWeek,
     intervalWeeks: isRecurring ? Math.max(1, Math.round(input.intervalWeeks || 1)) : 1,
     endDate: isRecurring && input.hasEndDate && input.endDate ? input.endDate : undefined,
+    extraDates: normalizedExtras && normalizedExtras.length > 0 ? normalizedExtras : undefined,
     price: normalizedPrice,
     notes: input.notes?.trim() ? input.notes.trim() : undefined,
     isActive,
@@ -1056,7 +1075,62 @@ export function moveSessionOccurrence(
 ): CalendarSession {
   const durationMinutes = calculateDurationMinutes(target.startTime, target.endTime);
 
+  const existingExtraAtFrom = session.extraDates?.find((e) => e.date === fromDate);
+
   if (session.sessionType === 'one-time') {
+    if (existingExtraAtFrom) {
+      if (target.date === fromDate) {
+        return {
+          ...session,
+          extraDates: (session.extraDates ?? []).map((e) =>
+            e.date === fromDate
+              ? {
+                  ...e,
+                  startTime: target.startTime,
+                  endTime: target.endTime,
+                  durationMinutes,
+                  studentName: target.studentName,
+                  institutionName: target.institutionName,
+                  price: target.price,
+                  notes: target.notes,
+                  cancelled: false,
+                }
+              : e,
+          ),
+        };
+      }
+      const remaining = (session.extraDates ?? []).filter(
+        (e) => e.date !== fromDate && e.date !== target.date,
+      );
+      if (target.date === session.date) {
+        return {
+          ...session,
+          startTime: target.startTime,
+          endTime: target.endTime,
+          durationMinutes,
+          extraDates: remaining.length > 0 ? remaining : undefined,
+        };
+      }
+      remaining.push({
+        date: target.date,
+        startTime: target.startTime,
+        endTime: target.endTime,
+        durationMinutes,
+        studentName: target.studentName,
+        institutionName: target.institutionName,
+        price: target.price,
+        notes: target.notes,
+        kind: 'moved',
+        movedFromDate: existingExtraAtFrom.movedFromDate ?? fromDate,
+        cancelled: false,
+      });
+      return {
+        ...session,
+        extraDates: remaining.sort((a, b) => a.date.localeCompare(b.date)),
+      };
+    }
+
+    const cleanedExtras = session.extraDates?.filter((e) => e.date !== target.date);
     return {
       ...session,
       date: target.date,
@@ -1068,11 +1142,10 @@ export function moveSessionOccurrence(
       institutionName: target.institutionName?.trim() || session.institutionName,
       price: target.price !== undefined ? target.price : session.price,
       notes: target.notes !== undefined ? target.notes : session.notes,
+      extraDates: cleanedExtras && cleanedExtras.length > 0 ? cleanedExtras : undefined,
       isCancelled: false,
     };
   }
-
-  const existingExtraAtFrom = session.extraDates?.find((e) => e.date === fromDate);
 
   // Case 1: Same date — edit in place
   if (target.date === fromDate) {
@@ -1233,7 +1306,10 @@ export function cancelSingleOccurrence(
   session: CalendarSession,
   occurrenceDate: string,
 ): CalendarSession {
-  if (session.sessionType === 'one-time') {
+  if (
+    session.sessionType === 'one-time' &&
+    !(session.extraDates && session.extraDates.length > 0)
+  ) {
     return { ...session, isCancelled: true };
   }
   return applySingleOccurrenceOverride(session, occurrenceDate, { cancelled: true });
@@ -1243,10 +1319,6 @@ export function restoreSingleOccurrence(
   session: CalendarSession,
   occurrenceDate: string,
 ): CalendarSession {
-  if (session.sessionType === 'one-time') {
-    return { ...session, isCancelled: false, isActive: true };
-  }
-
   const existingExtra = session.extraDates?.find((e) => e.date === occurrenceDate);
   if (existingExtra) {
     return {
@@ -1254,6 +1326,24 @@ export function restoreSingleOccurrence(
       extraDates: (session.extraDates ?? []).map((e) =>
         e.date === occurrenceDate ? { ...e, cancelled: false } : e,
       ),
+    };
+  }
+
+  if (session.sessionType === 'one-time' && occurrenceDate === session.date) {
+    const nextOverrides = session.overrides ? { ...session.overrides } : undefined;
+    if (nextOverrides && nextOverrides[occurrenceDate]) {
+      const { cancelled: _ignored, ...rest } = nextOverrides[occurrenceDate];
+      if (Object.keys(rest).length === 0) {
+        delete nextOverrides[occurrenceDate];
+      } else {
+        nextOverrides[occurrenceDate] = rest;
+      }
+    }
+    return {
+      ...session,
+      isCancelled: false,
+      isActive: true,
+      overrides: nextOverrides && Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
     };
   }
 
@@ -1343,7 +1433,10 @@ export function getManagedOccurrencesForSession(
 
 export function formatRecurrenceSummary(session: CalendarSession): string {
   if (session.sessionType === 'one-time') {
-    return `Sekali · ${formatDisplayDate(session.date)}`;
+    const extraCount = session.extraDates?.filter((e) => !e.cancelled).length ?? 0;
+    return extraCount > 0
+      ? `Sekali · ${formatDisplayDate(session.date)} (+${extraCount} jadwal)`
+      : `Sekali · ${formatDisplayDate(session.date)}`;
   }
   const dayShorts = session.daysOfWeek.map((d) => {
     const map: Record<DayOfWeek, string> = {

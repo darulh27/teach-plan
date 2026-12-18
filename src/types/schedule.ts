@@ -147,6 +147,7 @@ export interface SessionDraftInput {
   intervalWeeks: number;
   hasEndDate: boolean;
   endDate?: string;
+  extraDates?: ExtraDateEntry[];
   price?: number;
   notes?: string;
 }

@@ -30,6 +30,7 @@ import {
   buildOccurrenceForDate,
   calculateDurationMinutes,
   calculateEndTime,
+  checkOccurrenceDateConflict,
   detectDurationPreset,
   findCalendarConflict,
   formatDisplayDate,
@@ -37,6 +38,8 @@ import {
   formatRecurrenceSummary,
   formatRupiah,
   getDayOfWeekFromDate,
+  isValidDateString,
+  isValidTimeString,
   normalizeInstitutionKey,
   parsePriceInput,
   resolveInstitutionColors,
@@ -151,6 +154,11 @@ export function ManageSessionsView({
   const [modalAdjError, setModalAdjError] = useState<string | null>(null);
   const [modalAdjSuccess, setModalAdjSuccess] = useState<string | null>(null);
 
+  // Draft extra dates added inside Edit modal when converting recurring -> non-recurring before saving
+  const [pendingDraftExtras, setPendingDraftExtras] = useState<
+    Array<{ date: string; startTime: string; endTime: string; durationMinutes: number }>
+  >([]);
+
   // Delete confirmation state
   const [deletingSession, setDeletingSession] = useState<CalendarSession | null>(null);
 
@@ -180,6 +188,7 @@ export function ManageSessionsView({
     setModalExtraEnd(session.endTime);
     setModalAdjError(null);
     setModalAdjSuccess(null);
+    setPendingDraftExtras([]);
     setEditingOccKey(null);
     setOccEditError(null);
   };
@@ -197,8 +206,13 @@ export function ManageSessionsView({
   const classifySessionStatus = (s: CalendarSession): 'active' | 'paused' | 'completed' => {
     if (!s.isActive || s.isCancelled) return 'paused';
     if (s.sessionType === 'one-time') {
-      const done = s.date < todayDate || (s.date === todayDate && s.endTime <= nowTime);
-      return done ? 'completed' : 'active';
+      const primaryDone = s.date < todayDate || (s.date === todayDate && s.endTime <= nowTime);
+      const hasUpcomingExtra = (s.extraDates ?? []).some(
+        (e) =>
+          !e.cancelled &&
+          (e.date > todayDate || (e.date === todayDate && e.endTime > nowTime)),
+      );
+      return primaryDone && !hasUpcomingExtra ? 'completed' : 'active';
     }
     if (s.endDate && s.endDate < todayDate) {
       return 'completed';
@@ -345,6 +359,27 @@ export function ManageSessionsView({
     }
     setEditErrors({});
 
+    const mergedExtraDates = (() => {
+      const base = [...(editingSession.extraDates ?? [])];
+      if (editSessionType === 'one-time' && pendingDraftExtras.length > 0) {
+        for (const item of pendingDraftExtras) {
+          if (item.date === editDate) continue;
+          const withoutDup = base.filter((b) => b.date !== item.date);
+          withoutDup.push({
+            date: item.date,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            durationMinutes: item.durationMinutes,
+            kind: 'extra',
+            cancelled: false,
+          });
+          base.splice(0, base.length, ...withoutDup);
+        }
+      }
+      const cleaned = base.filter((e) => e.date !== editDate);
+      return cleaned.length > 0 ? cleaned.sort((a, b) => a.date.localeCompare(b.date)) : undefined;
+    })();
+
     const updated: CalendarSession = {
       ...editingSession,
       studentName: editStudentName.trim(),
@@ -360,6 +395,7 @@ export function ManageSessionsView({
           : [getDayOfWeekFromDate(editDate)],
       intervalWeeks: editSessionType === 'recurring' ? Math.max(1, editIntervalWeeks) : 1,
       endDate: editSessionType === 'recurring' && editHasEndDate && editEndDate ? editEndDate : undefined,
+      extraDates: mergedExtraDates,
       price:
         typeof parsedPrice === 'number' && Number.isFinite(parsedPrice) && parsedPrice >= 0
           ? Math.round(parsedPrice)
@@ -1377,6 +1413,262 @@ export function ManageSessionsView({
                   </div>
                 )}
 
+                {/* Option Tambah Jadwal langsung di atas Tarif Mengajar untuk sesi non-rutin */}
+                {editSessionType === 'one-time' && (
+                  <div
+                    data-testid="nonrecurring-extra-dates-section"
+                    className="space-y-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6]/70 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-[#292626]">
+                          Jadwal Tambahan
+                        </p>
+                        <p className="text-xs text-[#625C58]">
+                          Tambahkan tanggal jadwal lain langsung untuk sesi non-rutin ini.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="edit-add-schedule-btn"
+                        onClick={() => {
+                          setModalExtraOpen((p) => !p);
+                          setModalExtraStart(editStartTime);
+                          setModalExtraEnd(editEndTime);
+                          setModalAdjError(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3.5 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32] shrink-0"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tambah Jadwal</span>
+                      </button>
+                    </div>
+
+                    {modalAdjError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]"
+                      >
+                        {modalAdjError}
+                      </div>
+                    )}
+
+                    {modalAdjSuccess && (
+                      <div
+                        role="status"
+                        className="rounded-xl border border-[#315C46] bg-[#E0ECE5] px-3.5 py-2.5 text-xs font-semibold text-[#1F4230]"
+                      >
+                        {modalAdjSuccess}
+                      </div>
+                    )}
+
+                    {modalExtraOpen && (
+                      <div className="rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/70 p-3.5 space-y-3">
+                        <p className="text-xs font-semibold text-[#292626]">
+                          Pilih tanggal jadwal tambahan (menyalin jam {editStartTime}–{editEndTime})
+                        </p>
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
+                          <div>
+                            <label
+                              htmlFor="edit-extra-date"
+                              className="block text-[11px] font-medium text-[#292626]"
+                            >
+                              Tanggal *
+                            </label>
+                            <input
+                              id="edit-extra-date"
+                              type="date"
+                              value={modalExtraDate}
+                              onChange={(e) => {
+                                setModalExtraDate(e.target.value);
+                                setModalAdjError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="edit-extra-start"
+                              className="block text-[11px] font-medium text-[#292626]"
+                            >
+                              Jam Mulai
+                            </label>
+                            <input
+                              id="edit-extra-start"
+                              type="time"
+                              value={modalExtraStart}
+                              onChange={(e) => {
+                                const dur = calculateDurationMinutes(modalExtraStart, modalExtraEnd);
+                                setModalExtraStart(e.target.value);
+                                if (dur >= 15) {
+                                  setModalExtraEnd(calculateEndTime(e.target.value, dur));
+                                }
+                                setModalAdjError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="edit-extra-end"
+                              className="block text-[11px] font-medium text-[#292626]"
+                            >
+                              Jam Selesai
+                            </label>
+                            <input
+                              id="edit-extra-end"
+                              type="time"
+                              value={modalExtraEnd}
+                              onChange={(e) => {
+                                setModalExtraEnd(e.target.value);
+                                setModalAdjError(null);
+                              }}
+                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            data-testid="edit-confirm-add-schedule-btn"
+                            onClick={() => {
+                              setModalAdjError(null);
+                              setModalAdjSuccess(null);
+
+                              if (!isValidDateString(modalExtraDate)) {
+                                setModalAdjError('Tanggal tidak valid: Pilih tanggal yang valid.');
+                                return;
+                              }
+                              if (
+                                !isValidTimeString(modalExtraStart) ||
+                                !isValidTimeString(modalExtraEnd) ||
+                                calculateDurationMinutes(modalExtraStart, modalExtraEnd) < 15
+                              ) {
+                                setModalAdjError(
+                                  'Jam tidak valid: Jam selesai harus minimal 15 menit setelah jam mulai.',
+                                );
+                                return;
+                              }
+                              if (modalExtraDate === editDate) {
+                                setModalAdjError(
+                                  `Tanggal sudah ada: ${formatDisplayDate(modalExtraDate)} sudah menjadi Tanggal Sesi utama.`,
+                                );
+                                return;
+                              }
+
+                              if (editingSession.sessionType === 'one-time') {
+                                const res = onAddExtraDate(editingSession.id, {
+                                  date: modalExtraDate,
+                                  startTime: modalExtraStart,
+                                  endTime: modalExtraEnd,
+                                });
+                                if (!res.ok) {
+                                  setModalAdjError(
+                                    `${res.errorTitle ?? 'Gagal'}: ${res.errorMessage ?? ''}`.trim(),
+                                  );
+                                  return;
+                                }
+                              } else {
+                                // User switched recurring -> non-recurring inside modal before clicking Simpan Perubahan
+                                if (pendingDraftExtras.some((p) => p.date === modalExtraDate)) {
+                                  setModalAdjError(
+                                    `Tanggal sudah ada: ${formatDisplayDate(modalExtraDate)} sudah ditambahkan.`,
+                                  );
+                                  return;
+                                }
+                                if (editIsActive && !editingSession.isCancelled) {
+                                  const otherSessions = sessions.filter(
+                                    (s) => s.id !== editingSession.id,
+                                  );
+                                  const conflict = checkOccurrenceDateConflict(
+                                    editingSession.id,
+                                    modalExtraDate,
+                                    modalExtraStart,
+                                    modalExtraEnd,
+                                    otherSessions,
+                                  );
+                                  if (conflict.hasConflict) {
+                                    setModalAdjError(
+                                      `${conflict.title ?? 'Jadwal Bentrok!'}: ${conflict.message ?? ''}`.trim(),
+                                    );
+                                    return;
+                                  }
+                                }
+                                const dur = calculateDurationMinutes(modalExtraStart, modalExtraEnd);
+                                setPendingDraftExtras((prev) =>
+                                  [
+                                    ...prev,
+                                    {
+                                      date: modalExtraDate,
+                                      startTime: modalExtraStart,
+                                      endTime: modalExtraEnd,
+                                      durationMinutes: dur,
+                                    },
+                                  ].sort((a, b) => a.date.localeCompare(b.date)),
+                                );
+                              }
+
+                              setModalExtraOpen(false);
+                              setModalAdjSuccess(
+                                `Jadwal ${formatDisplayDate(modalExtraDate)} (${modalExtraStart}–${modalExtraEnd}) ditambahkan.`,
+                              );
+                            }}
+                            className="rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                          >
+                            Tambahkan
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(editingSession.extraDates ?? []).filter((e) => !e.cancelled).length > 0 && (
+                      <div className="space-y-2">
+                        {(editingSession.extraDates ?? [])
+                          .filter((e) => !e.cancelled)
+                          .map((extra) => {
+                            const occ = buildOccurrenceForDate(editingSession, extra.date);
+                            if (!occ) return null;
+                            return renderOccurrenceRow(editingSession, occ);
+                          })}
+                      </div>
+                    )}
+
+                    {pendingDraftExtras.length > 0 && (
+                      <div className="space-y-2">
+                        {pendingDraftExtras.map((draftExtra) => (
+                          <div
+                            key={draftExtra.date}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/75 px-3 py-2.5 text-xs"
+                          >
+                            <div>
+                              <span className="font-bold text-[#292626]">
+                                {formatDisplayDate(draftExtra.date)}
+                              </span>
+                              <span className="ml-2 rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                                Jadwal Tambahan
+                              </span>
+                              <p className="mt-0.5 font-semibold text-[#625C58] tabular-nums">
+                                {draftExtra.startTime} – {draftExtra.endTime} (
+                                {formatDurationLabel(draftExtra.durationMinutes)})
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={`Hapus tanggal ${formatDisplayDate(draftExtra.date)}`}
+                              onClick={() =>
+                                setPendingDraftExtras((prev) =>
+                                  prev.filter((d) => d.date !== draftExtra.date),
+                                )
+                              }
+                              className="rounded-lg border border-[#C8BBAA] bg-white p-1.5 text-[#625C58] hover:border-[#8F2945] hover:text-[#8F2945]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="edit-price" className="block text-xs font-medium text-[#292626]">
@@ -1410,150 +1702,6 @@ export function ManageSessionsView({
                   </div>
                 </div>
               </div>
-
-              {/* Section 2: Tambah Tanggal Custom (only custom adder + user-added custom dates, no auto-generated list) */}
-              {editSessionType === 'recurring' && editingSession.sessionType === 'recurring' && (
-                <div
-                  data-testid="custom-extra-dates-section"
-                  className="space-y-3 border-t border-[#C8BBAA] pt-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-semibold text-[#315C46]">
-                        Tanggal Tambahan Custom
-                      </h3>
-                      <p className="text-xs text-[#625C58]">
-                        Tambahkan jadwal di tanggal tertentu secara custom tanpa mengubah pola rutin.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModalExtraOpen((p) => !p);
-                        setModalExtraStart(editStartTime);
-                        setModalExtraEnd(editEndTime);
-                        setModalAdjError(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3.5 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32] shrink-0"
-                    >
-                      <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tambah Tanggal</span>
-                    </button>
-                  </div>
-
-                  {modalAdjError && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]"
-                    >
-                      {modalAdjError}
-                    </div>
-                  )}
-
-                  {modalAdjSuccess && (
-                    <div
-                      role="status"
-                      className="rounded-xl border border-[#315C46] bg-[#E0ECE5] px-3.5 py-2.5 text-xs font-semibold text-[#1F4230]"
-                    >
-                      {modalAdjSuccess}
-                    </div>
-                  )}
-
-                  {modalExtraOpen && (
-                    <div className="rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/70 p-4 space-y-3">
-                      <p className="text-xs font-semibold text-[#292626]">
-                        Pilih tanggal custom (otomatis menyalin jam default {editStartTime}–
-                        {editEndTime})
-                      </p>
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
-                        <div>
-                          <label className="block text-[11px] font-medium text-[#292626]">
-                            Tanggal *
-                          </label>
-                          <input
-                            type="date"
-                            value={modalExtraDate}
-                            onChange={(e) => {
-                              setModalExtraDate(e.target.value);
-                              setModalAdjError(null);
-                            }}
-                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-[#292626]">
-                            Jam Mulai
-                          </label>
-                          <input
-                            type="time"
-                            value={modalExtraStart}
-                            onChange={(e) => {
-                              const dur = calculateDurationMinutes(modalExtraStart, modalExtraEnd);
-                              setModalExtraStart(e.target.value);
-                              if (dur >= 15) {
-                                setModalExtraEnd(calculateEndTime(e.target.value, dur));
-                              }
-                              setModalAdjError(null);
-                            }}
-                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-[#292626]">
-                            Jam Selesai
-                          </label>
-                          <input
-                            type="time"
-                            value={modalExtraEnd}
-                            onChange={(e) => {
-                              setModalExtraEnd(e.target.value);
-                              setModalAdjError(null);
-                            }}
-                            className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setModalAdjError(null);
-                            setModalAdjSuccess(null);
-                            const res = onAddExtraDate(editingSession.id, {
-                              date: modalExtraDate,
-                              startTime: modalExtraStart,
-                              endTime: modalExtraEnd,
-                            });
-                            if (!res.ok) {
-                              setModalAdjError(
-                                `${res.errorTitle ?? 'Gagal'}: ${res.errorMessage ?? ''}`.trim(),
-                              );
-                              return;
-                            }
-                            setModalExtraOpen(false);
-                            setModalAdjSuccess(
-                              `Tanggal tambahan ${formatDisplayDate(modalExtraDate)} (${modalExtraStart}–${modalExtraEnd}) ditambahkan.`,
-                            );
-                          }}
-                          className="rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
-                        >
-                          Tambahkan
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {(editingSession.extraDates ?? []).filter((e) => !e.cancelled).length > 0 && (
-                    <div className="space-y-2">
-                      {(editingSession.extraDates ?? [])
-                        .filter((e) => !e.cancelled)
-                        .map((extra) => {
-                          const occ = buildOccurrenceForDate(editingSession, extra.date);
-                          if (!occ) return null;
-                          return renderOccurrenceRow(editingSession, occ);
-                        })}
-                    </div>
-                  )}
-                </div>
-              )}
 
               <div className="flex items-center justify-end gap-2 border-t border-[#C8BBAA] pt-4">
                 <button

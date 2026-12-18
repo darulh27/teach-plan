@@ -438,3 +438,66 @@ test('recurring individual dates: add extra date, move occurrence, cancel & rest
   assert.equal(pausedManaged.every((o) => !o.isCancelled), true);
 });
 
+test('non-recurring sessions support adding, detecting conflicts on, moving, and deleting extraDates without weekly repetition', () => {
+  let oneTime = createCalendarSessionFromDraft({
+    studentName: '9 SMP Adin',
+    institutionName: 'Privat Fokus',
+    sessionType: 'one-time',
+    date: '2026-12-23',
+    startTime: '16:00',
+    endTime: '17:30',
+    daysOfWeek: ['Rabu'],
+    intervalWeeks: 1,
+    hasEndDate: false,
+    extraDates: [
+      {
+        date: '2026-12-29',
+        startTime: '16:00',
+        endTime: '17:30',
+        durationMinutes: 90,
+        kind: 'extra',
+      },
+    ],
+  });
+
+  // Add another extra date
+  oneTime = addExtraDateToSession(oneTime, {
+    date: '2027-01-03',
+    startTime: '10:00',
+    endTime: '11:30',
+  });
+
+  const occs = expandSessionsInRange([oneTime], '2026-12-01', '2027-01-31');
+  assert.deepEqual(
+    occs.map((o) => `${o.date}:${o.startTime}`),
+    ['2026-12-23:16:00', '2026-12-29:16:00', '2027-01-03:10:00'],
+  );
+
+  // Conflict check catches overlap on an extra date of a one-time session
+  const overlapping = makeCalendarSession({
+    id: 'overlap-extra',
+    studentName: 'Siswa Lain',
+    sessionType: 'one-time',
+    date: '2026-12-29',
+    startTime: '17:00',
+    endTime: '18:00',
+  });
+  assert.equal(findCalendarConflict(overlapping, [oneTime]).hasConflict, true);
+
+  // Move Dec 29 extra date to Dec 30
+  oneTime = moveSessionOccurrence(oneTime, '2026-12-29', {
+    date: '2026-12-30',
+    startTime: '15:00',
+    endTime: '16:30',
+  });
+  // Delete Jan 3 extra date
+  oneTime = excludeSingleOccurrence(oneTime, '2027-01-03');
+
+  const afterMoveAndDelete = expandSessionsInRange([oneTime], '2026-12-01', '2027-01-31');
+  assert.deepEqual(
+    afterMoveAndDelete.map((o) => `${o.date}:${o.startTime}`),
+    ['2026-12-23:16:00', '2026-12-30:15:00'],
+  );
+});
+
+

@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar,
+  CalendarPlus,
   CheckCircle2,
   Repeat,
+  Trash2,
 } from 'lucide-react';
 import {
   CalendarSession,
@@ -13,6 +15,7 @@ import {
   DAY_SHORT_ID,
   DayOfWeek,
   DurationPreset,
+  ExtraDateEntry,
   InstitutionProfile,
   SessionType,
   ValidationResult,
@@ -20,6 +23,7 @@ import {
 import {
   calculateDurationMinutes,
   calculateEndTime,
+  checkOccurrenceDateConflict,
   createCalendarSessionFromDraft,
   detectDurationPreset,
   findCalendarConflict,
@@ -27,6 +31,8 @@ import {
   formatDurationLabel,
   formatRupiah,
   getDayOfWeekFromDate,
+  isValidDateString,
+  isValidTimeString,
   parsePriceInput,
   resolveInstitutionColors,
   toLocalDateString,
@@ -67,6 +73,14 @@ export function AddSessionView({
   const [intervalWeeks, setIntervalWeeks] = useState<number>(1);
   const [hasEndDate, setHasEndDate] = useState<boolean>(false);
   const [endDate, setEndDate] = useState<string>('');
+
+  // Non-recurring additional custom dates
+  const [extraDates, setExtraDates] = useState<ExtraDateEntry[]>([]);
+  const [extraPickerOpen, setExtraPickerOpen] = useState(false);
+  const [extraDateInput, setExtraDateInput] = useState(defaultDate);
+  const [extraStartInput, setExtraStartInput] = useState('15:00');
+  const [extraEndInput, setExtraEndInput] = useState('16:30');
+  const [extraError, setExtraError] = useState<string | null>(null);
 
   const [priceInput, setPriceInput] = useState('');
   const [notes, setNotes] = useState('');
@@ -196,6 +210,7 @@ export function AddSessionView({
       intervalWeeks,
       hasEndDate,
       endDate: hasEndDate ? endDate : undefined,
+      extraDates: sessionType === 'one-time' && extraDates.length > 0 ? extraDates : undefined,
       price: parsedPrice,
       notes,
     };
@@ -221,6 +236,9 @@ export function AddSessionView({
     setStudentName('');
     setPriceInput('');
     setNotes('');
+    setExtraDates([]);
+    setExtraPickerOpen(false);
+    setExtraError(null);
   };
 
   const durationOptions: Array<{ value: DurationPreset; label: string }> = [
@@ -301,7 +319,11 @@ export function AddSessionView({
                     </p>
                     <p className="text-xs font-medium">
                       {lastSavedSession.sessionType === 'one-time'
-                        ? `Sesi Sekali pada ${formatDisplayDate(lastSavedSession.date)}`
+                        ? `Sesi Sekali pada ${formatDisplayDate(lastSavedSession.date)}${
+                            lastSavedSession.extraDates && lastSavedSession.extraDates.length > 0
+                              ? ` (+${lastSavedSession.extraDates.length} jadwal tambahan)`
+                              : ''
+                          }`
                         : `Jadwal rutin mulai ${formatDisplayDate(lastSavedSession.date)}`}
                     </p>
                   </div>
@@ -697,6 +719,211 @@ export function AddSessionView({
               </div>
             )}
 
+            {/* Non-recurring direct Tambah Jadwal directly above Tarif Mengajar */}
+            {sessionType === 'one-time' && (
+              <div
+                data-testid="add-form-extra-dates-section"
+                className="space-y-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6]/70 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#292626]">Jadwal Tambahan</p>
+                    <p className="text-xs text-[#625C58]">
+                      Tambahkan tanggal lain langsung jika siswa memiliki beberapa sesi non-rutin.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="add-form-add-schedule-btn"
+                    onClick={() => {
+                      setExtraPickerOpen((p) => !p);
+                      setExtraDateInput(date || defaultDate);
+                      setExtraStartInput(startTime);
+                      setExtraEndInput(endTime);
+                      setExtraError(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3.5 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32] shrink-0"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Tambah Jadwal</span>
+                  </button>
+                </div>
+
+                {extraError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] px-3.5 py-2 text-xs font-medium text-[#6E1B31]"
+                  >
+                    {extraError}
+                  </div>
+                )}
+
+                {extraPickerOpen && (
+                  <div className="rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/70 p-3.5 space-y-3">
+                    <p className="text-xs font-semibold text-[#292626]">
+                      Pilih tanggal jadwal tambahan (menyalin jam {startTime}–{endTime})
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
+                      <div>
+                        <label
+                          htmlFor="add-extra-date"
+                          className="block text-[11px] font-medium text-[#292626]"
+                        >
+                          Tanggal *
+                        </label>
+                        <input
+                          id="add-extra-date"
+                          type="date"
+                          value={extraDateInput}
+                          onChange={(e) => {
+                            setExtraDateInput(e.target.value);
+                            setExtraError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="add-extra-start"
+                          className="block text-[11px] font-medium text-[#292626]"
+                        >
+                          Jam Mulai
+                        </label>
+                        <input
+                          id="add-extra-start"
+                          type="time"
+                          value={extraStartInput}
+                          onChange={(e) => {
+                            const dur = calculateDurationMinutes(extraStartInput, extraEndInput);
+                            setExtraStartInput(e.target.value);
+                            if (dur >= 15) {
+                              setExtraEndInput(calculateEndTime(e.target.value, dur));
+                            }
+                            setExtraError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="add-extra-end"
+                          className="block text-[11px] font-medium text-[#292626]"
+                        >
+                          Jam Selesai
+                        </label>
+                        <input
+                          id="add-extra-end"
+                          type="time"
+                          value={extraEndInput}
+                          onChange={(e) => {
+                            setExtraEndInput(e.target.value);
+                            setExtraError(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="add-form-confirm-schedule-btn"
+                        onClick={() => {
+                          setExtraError(null);
+                          if (!isValidDateString(extraDateInput)) {
+                            setExtraError('Pilih tanggal jadwal tambahan yang valid.');
+                            return;
+                          }
+                          if (
+                            !isValidTimeString(extraStartInput) ||
+                            !isValidTimeString(extraEndInput) ||
+                            calculateDurationMinutes(extraStartInput, extraEndInput) < 15
+                          ) {
+                            setExtraError('Jam selesai harus minimal 15 menit setelah jam mulai.');
+                            return;
+                          }
+                          if (extraDateInput === date) {
+                            setExtraError(
+                              `${formatDisplayDate(extraDateInput)} sudah menjadi Tanggal Sesi utama.`,
+                            );
+                            return;
+                          }
+                          if (extraDates.some((x) => x.date === extraDateInput)) {
+                            setExtraError(
+                              `${formatDisplayDate(extraDateInput)} sudah ada di daftar jadwal tambahan.`,
+                            );
+                            return;
+                          }
+                          const conflict = checkOccurrenceDateConflict(
+                            '__draft__',
+                            extraDateInput,
+                            extraStartInput,
+                            extraEndInput,
+                            sessions,
+                          );
+                          if (conflict.hasConflict) {
+                            setExtraError(conflict.message ?? 'Jadwal bentrok pada tanggal tersebut.');
+                            return;
+                          }
+
+                          const dur = calculateDurationMinutes(extraStartInput, extraEndInput);
+                          setExtraDates((prev) =>
+                            [
+                              ...prev,
+                              {
+                                date: extraDateInput,
+                                startTime: extraStartInput,
+                                endTime: extraEndInput,
+                                durationMinutes: dur,
+                                kind: 'extra' as const,
+                                cancelled: false,
+                              },
+                            ].sort((a, b) => a.date.localeCompare(b.date)),
+                          );
+                          setExtraPickerOpen(false);
+                          setConflictAlert(null);
+                        }}
+                        className="rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                      >
+                        Tambahkan
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {extraDates.length > 0 && (
+                  <div className="space-y-2">
+                    {extraDates.map((extra) => (
+                      <div
+                        key={extra.date}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/75 px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-bold text-[#292626]">
+                            {formatDisplayDate(extra.date)}
+                          </span>
+                          <span className="ml-2 rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                            Jadwal Tambahan
+                          </span>
+                          <p className="mt-0.5 font-semibold text-[#625C58] tabular-nums">
+                            {extra.startTime} – {extra.endTime} (
+                            {formatDurationLabel(extra.durationMinutes)})
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Hapus jadwal ${formatDisplayDate(extra.date)}`}
+                          onClick={() =>
+                            setExtraDates((prev) => prev.filter((item) => item.date !== extra.date))
+                          }
+                          className="rounded-lg border border-[#C8BBAA] bg-white p-1.5 text-[#625C58] hover:border-[#8F2945] hover:text-[#8F2945]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Teaching Fee & Notes */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -818,7 +1045,9 @@ export function AddSessionView({
             <p>
               <strong className="text-[#292626]">Jadwal:</strong>{' '}
               {sessionType === 'one-time'
-                ? `${formatDisplayDate(date)} saja`
+                ? extraDates.length > 0
+                  ? `${formatDisplayDate(date)} (+${extraDates.length} jadwal tambahan)`
+                  : `${formatDisplayDate(date)} saja`
                 : `${intervalWeeks === 1 ? 'Mingguan' : `Setiap ${intervalWeeks} minggu`} pada ${
                     daysOfWeek.map((d) => DAY_SHORT_ID[d]).join(', ') || '—'
                   } (${hasEndDate && endDate ? `s.d. ${formatDisplayDate(endDate)}` : 'Berlanjut'})`}
