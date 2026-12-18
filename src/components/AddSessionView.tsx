@@ -381,69 +381,60 @@ export function AddSessionView({
               </div>
             </div>
 
-            {/* Session Type: One-Time vs Recurring */}
+            {/* Session Type Toggle: Sesi Rutin */}
             <div>
-              <span className="block text-xs font-medium text-[#292626]">Jenis Sesi</span>
+              <span className="block text-xs font-medium text-[#292626]">Status Sesi Rutin</span>
               <div
-                role="group"
-                aria-label="Pilih jenis sesi"
-                className="mt-1.5 grid grid-cols-1 gap-3 sm:grid-cols-2"
+                className={`mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                  sessionType === 'recurring'
+                    ? 'border-[#315C46] bg-[#E0ECE5]/60'
+                    : 'border-[#C8BBAA] bg-[#F4EFE6]/70'
+                }`}
               >
-                <button
-                  type="button"
-                  aria-pressed={sessionType === 'one-time'}
-                  onClick={() => {
-                    setSessionType('one-time');
-                    setConflictAlert(null);
-                  }}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
-                    sessionType === 'one-time'
-                      ? 'border-[#8F2945] bg-[#F7E2E7] text-[#292626]'
-                      : 'border-[#C8BBAA] bg-[#F4EFE6]/60 text-[#625C58] hover:border-[#8F2945]'
-                  }`}
-                >
-                  <Calendar
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      sessionType === 'one-time' ? 'text-[#8F2945]' : 'text-[#625C58]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-[#292626]">Sesi Sekali</p>
+                <div className="flex items-start gap-3 min-w-0">
+                  {sessionType === 'recurring' ? (
+                    <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-[#315C46]" aria-hidden="true" />
+                  ) : (
+                    <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#625C58]" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#292626]">Sesi Rutin</p>
                     <p className="mt-0.5 text-xs text-[#625C58]">
-                      Hanya berlangsung pada tanggal yang dipilih.
+                      {sessionType === 'recurring'
+                        ? 'Jadwal berulang otomatis sesuai hari & interval minggu yang dipilih.'
+                        : 'Sesi satu kali — hanya berlangsung pada tanggal yang dipilih.'}
                     </p>
                   </div>
-                </button>
+                </div>
 
                 <button
                   type="button"
-                  aria-pressed={sessionType === 'recurring'}
+                  role="switch"
+                  aria-checked={sessionType === 'recurring'}
+                  aria-label="Toggle Sesi Rutin"
+                  data-testid="toggle-recurring-switch"
                   onClick={() => {
-                    setSessionType('recurring');
                     setConflictAlert(null);
-                    if (daysOfWeek.length === 0 && date) {
-                      setDaysOfWeek([getDayOfWeekFromDate(date)]);
+                    if (sessionType === 'recurring') {
+                      setSessionType('one-time');
+                    } else {
+                      setSessionType('recurring');
+                      if (daysOfWeek.length === 0 && date) {
+                        setDaysOfWeek([getDayOfWeekFromDate(date)]);
+                      }
                     }
                   }}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
                     sessionType === 'recurring'
-                      ? 'border-[#315C46] bg-[#E0ECE5] text-[#292626]'
-                      : 'border-[#C8BBAA] bg-[#F4EFE6]/60 text-[#625C58] hover:border-[#315C46]'
+                      ? 'border-[#315C46] bg-[#315C46]'
+                      : 'border-[#C8BBAA] bg-[#D8CFC2]'
                   }`}
                 >
-                  <Repeat
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      sessionType === 'recurring' ? 'text-[#315C46]' : 'text-[#625C58]'
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                      sessionType === 'recurring' ? 'translate-x-6' : 'translate-x-1'
                     }`}
-                    aria-hidden="true"
                   />
-                  <div>
-                    <p className="text-sm font-semibold text-[#292626]">Sesi Rutin</p>
-                    <p className="mt-0.5 text-xs text-[#625C58]">
-                      Berulang mingguan atau dengan interval minggu tertentu.
-                    </p>
-                  </div>
                 </button>
               </div>
             </div>
@@ -810,7 +801,7 @@ export function AddSessionView({
                 {sessionType === 'recurring' && (
                   <Repeat className="h-3 w-3 text-[#315C46]" aria-hidden="true" />
                 )}
-                {sessionType === 'recurring' ? 'Rutin' : 'Sekali'}
+                {sessionType === 'recurring' ? 'Sesi Rutin' : 'Sesi Sekali'}
               </span>
             </div>
             <p className="text-xl font-bold">{studentName.trim() || 'Nama Siswa'}</p>

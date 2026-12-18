@@ -20,6 +20,7 @@ import {
   excludeSingleOccurrence,
   findCalendarConflict,
   formatDisplayDate,
+  getDayOfWeekFromDate,
   hasOccurrenceOnDate,
   isValidDateString,
   isValidTimeString,
@@ -34,6 +35,12 @@ export interface ToggleActiveResult {
   ok: boolean;
   conflict?: ConflictCheckResult;
   nextIsActive?: boolean;
+}
+
+export interface ToggleRecurringResult {
+  ok: boolean;
+  conflict?: ConflictCheckResult;
+  nextSessionType?: 'recurring' | 'one-time';
 }
 
 export interface OccurrenceActionResult {
@@ -301,6 +308,41 @@ export default function App() {
     [sessions],
   );
 
+  const handleToggleSessionRecurring = useCallback(
+    (id: string): ToggleRecurringResult => {
+      const target = sessions.find((item) => item.id === id);
+      if (!target) return { ok: false };
+
+      const nextSessionType = target.sessionType === 'recurring' ? 'one-time' : 'recurring';
+      const nextDays =
+        nextSessionType === 'recurring'
+          ? target.daysOfWeek.length > 0
+            ? target.daysOfWeek
+            : [getDayOfWeekFromDate(target.date)]
+          : target.daysOfWeek;
+
+      const candidate: CalendarSession = {
+        ...target,
+        sessionType: nextSessionType,
+        daysOfWeek: nextDays,
+        intervalWeeks: target.intervalWeeks || 1,
+      };
+
+      if (nextSessionType === 'recurring' && candidate.isActive && !candidate.isCancelled) {
+        const conflict = findCalendarConflict(candidate, sessions, {
+          excludeSessionId: target.id,
+        });
+        if (conflict.hasConflict) {
+          return { ok: false, conflict };
+        }
+      }
+
+      setSessions((prev) => prev.map((item) => (item.id === id ? candidate : item)));
+      return { ok: true, nextSessionType };
+    },
+    [sessions],
+  );
+
   const handleGoToAddSession = useCallback((prefillDate?: string) => {
     setPrefillAddDate(prefillDate);
     setActiveView('add-session');
@@ -383,6 +425,7 @@ export default function App() {
             onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
             onToggleActive={handleToggleSessionActive}
+            onToggleRecurring={handleToggleSessionRecurring}
             onAddExtraDate={handleAddExtraDate}
             onUpdateOrMoveSingleOccurrence={handleUpdateOrMoveSingleOccurrence}
             onCancelSingleOccurrence={handleCancelSingleOccurrence}

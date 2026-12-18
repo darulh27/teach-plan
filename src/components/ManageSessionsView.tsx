@@ -1,23 +1,19 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Calendar,
   CalendarPlus,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Pause,
   Pencil,
   Play,
   Plus,
-  Repeat,
   RotateCcw,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
-import type { OccurrenceActionResult, ToggleActiveResult } from '../App';
+import type { OccurrenceActionResult, ToggleActiveResult, ToggleRecurringResult } from '../App';
 import {
   CalendarSession,
   ConflictCheckResult,
@@ -31,7 +27,6 @@ import {
   ValidationResult,
 } from '../types/schedule';
 import {
-  addDaysToDateString,
   buildOccurrenceForDate,
   calculateDurationMinutes,
   calculateEndTime,
@@ -42,7 +37,6 @@ import {
   formatRecurrenceSummary,
   formatRupiah,
   getDayOfWeekFromDate,
-  getManagedOccurrencesForSession,
   normalizeInstitutionKey,
   parsePriceInput,
   resolveInstitutionColors,
@@ -62,6 +56,7 @@ interface ManageSessionsViewProps {
   onUpdateSession: (updated: CalendarSession) => void;
   onDeleteSession: (id: string) => void;
   onToggleActive: (id: string) => ToggleActiveResult;
+  onToggleRecurring: (id: string) => ToggleRecurringResult;
   onAddExtraDate: (
     sessionId: string,
     extra: { date: string; startTime: string; endTime: string; notes?: string },
@@ -93,6 +88,7 @@ export function ManageSessionsView({
   onUpdateSession,
   onDeleteSession,
   onToggleActive,
+  onToggleRecurring,
   onAddExtraDate,
   onUpdateOrMoveSingleOccurrence,
   onCancelSingleOccurrence,
@@ -108,14 +104,7 @@ export function ManageSessionsView({
   const [typeFilter, setTypeFilter] = useState<'all' | SessionType>('all');
   const [statusFilter, setStatusFilter] = useState<ManageStatusFilter>('all');
 
-  const [expandedSeriesId, setExpandedSeriesId] = useState<string | null>(null);
-  const [quickExtraSessionId, setQuickExtraSessionId] = useState<string | null>(null);
-  const [quickExtraDate, setQuickExtraDate] = useState<string>(todayDate);
-  const [quickExtraStart, setQuickExtraStart] = useState<string>('13:00');
-  const [quickExtraEnd, setQuickExtraEnd] = useState<string>('14:00');
-  const [quickExtraError, setQuickExtraError] = useState<string | null>(null);
-
-  // Inline occurrence edit/move state (used in card expanded list & inside Edit Modal)
+  // Inline occurrence edit/move state (used inside Edit Modal custom dates)
   const [editingOccKey, setEditingOccKey] = useState<string | null>(null);
   const [occEditDate, setOccEditDate] = useState<string>('');
   const [occEditStart, setOccEditStart] = useState<string>('');
@@ -268,34 +257,22 @@ export function ManageSessionsView({
     }
   };
 
-  const openQuickExtraPicker = (session: CalendarSession) => {
-    if (quickExtraSessionId === session.id) {
-      setQuickExtraSessionId(null);
+  const handleToggleRecurringRow = (session: CalendarSession) => {
+    setToggleConflictAlert(null);
+    setActionAlert(null);
+    const result = onToggleRecurring(session.id);
+    if (!result.ok && result.conflict) {
+      setStatusNotice(null);
+      setToggleConflictAlert({ session, conflict: result.conflict });
       return;
     }
-    setQuickExtraSessionId(session.id);
-    setQuickExtraDate(todayDate);
-    setQuickExtraStart(session.startTime);
-    setQuickExtraEnd(session.endTime);
-    setQuickExtraError(null);
-  };
-
-  const handleSubmitQuickExtra = (session: CalendarSession) => {
-    setQuickExtraError(null);
-    const result = onAddExtraDate(session.id, {
-      date: quickExtraDate,
-      startTime: quickExtraStart,
-      endTime: quickExtraEnd,
-    });
-    if (!result.ok) {
-      setQuickExtraError(`${result.errorTitle ?? 'Gagal'}: ${result.errorMessage ?? ''}`.trim());
-      return;
+    if (result.ok) {
+      setStatusNotice(
+        result.nextSessionType === 'recurring'
+          ? `Status ${session.studentName} diubah menjadi Sesi Rutin.`
+          : `Status ${session.studentName} dinonaktifkan dari Sesi Rutin.`,
+      );
     }
-    setQuickExtraSessionId(null);
-    setExpandedSeriesId(session.id);
-    setStatusNotice(
-      `Tanggal tambahan ${formatDisplayDate(quickExtraDate)} (${quickExtraStart}–${quickExtraEnd}) ditambahkan untuk ${session.studentName}.`,
-    );
   };
 
   const openInlineOccEditor = (occ: MaterializedOccurrence) => {
@@ -772,9 +749,9 @@ export function ManageSessionsView({
                 >
                   {(
                     [
-                      { id: 'all', label: 'Semua Jenis' },
-                      { id: 'recurring', label: 'Rutin' },
-                      { id: 'one-time', label: 'Sekali' },
+                      { id: 'all', label: 'Semua' },
+                      { id: 'recurring', label: 'Sesi Rutin' },
+                      { id: 'one-time', label: 'Sesi Sekali' },
                     ] as const
                   ).map((t) => (
                     <button
@@ -880,18 +857,6 @@ export function ManageSessionsView({
                 const colors = resolveInstitutionColors(session.institutionName, institutions);
                 const status = classifySessionStatus(session);
                 const isRecurring = session.sessionType === 'recurring';
-                const isExpanded = expandedSeriesId === session.id;
-                const isQuickExtraOpen = quickExtraSessionId === session.id;
-
-                const managedOccurrences =
-                  isExpanded && isRecurring
-                    ? getManagedOccurrencesForSession(
-                        session,
-                        todayDate,
-                        addDaysToDateString(todayDate, 90),
-                        16,
-                      )
-                    : [];
 
                 const extraCount = session.extraDates?.filter((e) => !e.cancelled).length ?? 0;
                 const cancelledCount =
@@ -929,20 +894,33 @@ export function ManageSessionsView({
                             />
                             {session.institutionName}
                           </span>
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isRecurring}
+                            aria-label={`Ubah status sesi rutin untuk ${session.studentName}`}
+                            data-testid={`toggle-recurring-card-${session.id}`}
+                            onClick={() => handleToggleRecurringRow(session)}
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
                               isRecurring
-                                ? 'border-[#315C46] bg-[#E0ECE5] text-[#1F4230]'
-                                : 'border-[#C65D78] bg-[#F7E2E7] text-[#6E1B31]'
+                                ? 'border-[#315C46] bg-[#315C46] text-white hover:bg-[#264836]'
+                                : 'border-[#C8BBAA] bg-[#F4EFE6] text-[#625C58] hover:border-[#8F2945] hover:text-[#292626]'
                             }`}
                           >
-                            {isRecurring ? (
-                              <Repeat className="h-3 w-3" aria-hidden="true" />
-                            ) : (
-                              <Calendar className="h-3 w-3" aria-hidden="true" />
-                            )}
-                            <span>{isRecurring ? 'Sesi Rutin' : 'Sesi Sekali'}</span>
-                          </span>
+                            <span
+                              aria-hidden="true"
+                              className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
+                                isRecurring ? 'bg-white/30' : 'bg-[#C8BBAA]'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-2.5 w-2.5 rounded-full bg-white transition-transform ${
+                                  isRecurring ? 'translate-x-3' : 'translate-x-0.5'
+                                }`}
+                              />
+                            </span>
+                            <span>Sesi Rutin</span>
+                          </button>
                           <span
                             className={`rounded-md px-2 py-0.5 text-xs font-bold ${
                               status === 'paused'
@@ -986,38 +964,6 @@ export function ManageSessionsView({
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
                         </button>
-
-                        {isRecurring && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openQuickExtraPicker(session)}
-                              aria-expanded={isQuickExtraOpen}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32]"
-                            >
-                              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Tambah Tanggal</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedSeriesId((prev) =>
-                                  prev === session.id ? null : session.id,
-                                )
-                              }
-                              aria-expanded={isExpanded}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#315C46] bg-[#E0ECE5] px-3 py-2 text-xs font-semibold text-[#1F4230] hover:bg-[#d0e2d7]"
-                            >
-                              <span>Lihat Pertemuan</span>
-                              {isExpanded ? (
-                                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : (
-                                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                            </button>
-                          </>
-                        )}
 
                         <button
                           type="button"
@@ -1095,139 +1041,6 @@ export function ManageSessionsView({
                         </dd>
                       </div>
                     </dl>
-
-                    {/* Direct "Tambah Tanggal" Picker Panel */}
-                    {isQuickExtraOpen && isRecurring && (
-                      <div
-                        data-testid={`quick-extra-panel-${session.id}`}
-                        className="mt-4 rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/60 p-4 space-y-3"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <h3 className="text-sm font-semibold text-[#292626]">
-                              Tambah Tanggal Tambahan untuk {session.studentName}
-                            </h3>
-                            <p className="text-xs text-[#625C58]">
-                              Jam default ({session.startTime}–{session.endTime}) disalin otomatis.
-                              Ubah jika diperlukan.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setQuickExtraSessionId(null)}
-                            className="rounded p-1 text-[#625C58] hover:text-[#292626]"
-                          >
-                            <X className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-
-                        {quickExtraError && (
-                          <div
-                            role="alert"
-                            className="rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-3 py-2 text-xs font-medium text-[#6E1B31]"
-                          >
-                            {quickExtraError}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
-                          <div>
-                            <label className="block text-xs font-medium text-[#292626]">
-                              Pilih Tanggal Tambahan *
-                            </label>
-                            <input
-                              type="date"
-                              value={quickExtraDate}
-                              onChange={(e) => {
-                                setQuickExtraDate(e.target.value);
-                                setQuickExtraError(null);
-                              }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-[#292626]">
-                              Jam Mulai
-                            </label>
-                            <input
-                              type="time"
-                              value={quickExtraStart}
-                              onChange={(e) => {
-                                const dur = calculateDurationMinutes(quickExtraStart, quickExtraEnd);
-                                setQuickExtraStart(e.target.value);
-                                if (dur >= 15) {
-                                  setQuickExtraEnd(calculateEndTime(e.target.value, dur));
-                                }
-                                setQuickExtraError(null);
-                              }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-[#292626]">
-                              Jam Selesai
-                            </label>
-                            <input
-                              type="time"
-                              value={quickExtraEnd}
-                              onChange={(e) => {
-                                setQuickExtraEnd(e.target.value);
-                                setQuickExtraError(null);
-                              }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => handleSubmitQuickExtra(session)}
-                              className="w-full rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
-                            >
-                              Simpan Tanggal
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Expandable Occurrences Section ("Lihat Pertemuan") */}
-                    {isExpanded && isRecurring && (
-                      <div
-                        data-testid={`occurrences-drawer-${session.id}`}
-                        className="mt-4 border-t border-[#C8BBAA] pt-4 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-[#315C46]">
-                            Daftar Pertemuan Mendatang (90 hari ke depan & Penyesuaian)
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={() => openQuickExtraPicker(session)}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#8F2945] hover:underline"
-                          >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Tambah Tanggal Ekstra</span>
-                          </button>
-                        </div>
-
-                        {!session.isActive && (
-                          <div className="rounded-xl border border-[#C65D78]/60 bg-[#F7E2E7]/60 px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]">
-                            Jadwal ini sedang dijeda (Libur) sehingga tidak tampil di kalender
-                            hingga diaktifkan kembali.
-                          </div>
-                        )}
-
-                        {managedOccurrences.length === 0 ? (
-                          <p className="text-xs text-[#625C58]">
-                            Tidak ada pertemuan terjadwal dalam 90 hari ke depan.
-                          </p>
-                        ) : (
-                          <div className="space-y-2">
-                            {managedOccurrences.map((occ) => renderOccurrenceRow(session, occ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </article>
                 );
               })
@@ -1275,40 +1088,88 @@ export function ManageSessionsView({
                 </div>
               )}
 
-              {/* Active / Pause Banner */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] px-4 py-3">
-                <div>
-                  <p className="text-xs font-bold text-[#292626]">Status Jadwal</p>
-                  <p className="text-xs text-[#625C58]">
-                    {editIsActive
-                      ? 'Aktif — tampil di kalender dan dicek bentroknya.'
-                      : 'Dijeda (Libur) — riwayat tetap tersimpan namun tidak tampil di kalender.'}
-                  </p>
+              {/* Active / Pause & Sesi Rutin ON/OFF Toggles */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#292626]">Status Jadwal</p>
+                    <p className="text-[11px] text-[#625C58]">
+                      {editIsActive
+                        ? 'Aktif — tampil di kalender.'
+                        : 'Dijeda (Libur) — tidak tampil.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditIsActive((p) => !p);
+                      setEditConflict(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors shrink-0 ${
+                      editIsActive
+                        ? 'bg-[#315C46] text-white hover:bg-[#264836]'
+                        : 'bg-[#8F2945] text-white hover:bg-[#762038]'
+                    }`}
+                  >
+                    {editIsActive ? (
+                      <>
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Aktif</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Dijeda</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditIsActive((p) => !p);
-                    setEditConflict(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors shrink-0 ${
-                    editIsActive
-                      ? 'bg-[#315C46] text-white hover:bg-[#264836]'
-                      : 'bg-[#8F2945] text-white hover:bg-[#762038]'
+
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                    editSessionType === 'recurring'
+                      ? 'border-[#315C46] bg-[#E0ECE5]/55'
+                      : 'border-[#C8BBAA] bg-[#F4EFE6]'
                   }`}
                 >
-                  {editIsActive ? (
-                    <>
-                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Aktif (Klik untuk Jeda)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Dijeda (Klik untuk Aktifkan)</span>
-                    </>
-                  )}
-                </button>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#292626]">Sesi Rutin</p>
+                    <p className="text-[11px] text-[#625C58]">
+                      {editSessionType === 'recurring'
+                        ? 'Berulang otomatis sesuai pola.'
+                        : 'Hanya berlangsung satu kali.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={editSessionType === 'recurring'}
+                    aria-label="Toggle Sesi Rutin di Edit"
+                    data-testid="edit-toggle-recurring-switch"
+                    onClick={() => {
+                      setEditConflict(null);
+                      if (editSessionType === 'recurring') {
+                        setEditSessionType('one-time');
+                      } else {
+                        setEditSessionType('recurring');
+                        if (editDaysOfWeek.length === 0 && editDate) {
+                          setEditDaysOfWeek([getDayOfWeekFromDate(editDate)]);
+                        }
+                      }
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                      editSessionType === 'recurring'
+                        ? 'border-[#315C46] bg-[#315C46]'
+                        : 'border-[#C8BBAA] bg-[#D8CFC2]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                        editSessionType === 'recurring' ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
               {/* Section 1: Pengaturan Jadwal Default */}
@@ -1551,7 +1412,7 @@ export function ManageSessionsView({
               </div>
 
               {/* Section 2: Tambah Tanggal Custom (only custom adder + user-added custom dates, no auto-generated list) */}
-              {editingSession.sessionType === 'recurring' && (
+              {editSessionType === 'recurring' && editingSession.sessionType === 'recurring' && (
                 <div
                   data-testid="custom-extra-dates-section"
                   className="space-y-3 border-t border-[#C8BBAA] pt-5"
