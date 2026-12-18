@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AddScheduleView } from './components/AddScheduleView';
-import { DashboardView } from './components/DashboardView';
-import { ManageScheduleView } from './components/ManageScheduleView';
+import { AddSessionView } from './components/AddSessionView';
+import { CalendarDashboardView } from './components/CalendarDashboardView';
+import { InstitutionsView } from './components/InstitutionsView';
+import { ManageSessionsView } from './components/ManageSessionsView';
 import { Navbar } from './components/Navbar';
-import { AppView, ConflictCheckResult, TeachingSession } from './types/schedule';
-import { findScheduleConflict } from './utils/scheduleLogic';
-import { loadSavedSessions, saveSessions } from './utils/storage';
+import {
+  AppView,
+  CalendarSession,
+  CalendarViewMode,
+  ConflictCheckResult,
+  InstitutionProfile,
+} from './types/schedule';
+import {
+  applySingleOccurrenceOverride,
+  excludeSingleOccurrence,
+  findCalendarConflict,
+  syncInstitutionProfiles,
+  toLocalDateString,
+} from './utils/scheduleLogic';
+import { loadCalendarState, saveCalendarState } from './utils/storage';
 
 export interface ToggleActiveResult {
   ok: boolean;
@@ -14,117 +27,208 @@ export interface ToggleActiveResult {
 }
 
 export default function App() {
-  // Always load saved schedules synchronously so opening the app immediately lands on My Schedule
-  const [savedSessions, setSavedSessions] = useState<TeachingSession[]>(() => loadSavedSessions());
-  const [draftSessions, setDraftSessions] = useState<TeachingSession[]>([]);
-  const [activeView, setActiveView] = useState<AppView>('my-schedule');
+  // Load & auto-migrate existing schedules synchronously; land on My Calendar by default
+  const [{ sessions: initialSessions, institutions: initialInstitutions }] = useState(() =>
+    loadCalendarState(),
+  );
+
+  const [sessions, setSessions] = useState<CalendarSession[]>(initialSessions);
+  const [institutions, setInstitutions] = useState<InstitutionProfile[]>(initialInstitutions);
+  const [activeView, setActiveView] = useState<AppView>('my-calendar');
+  const [calendarViewMode, setCalendarViewMode] = useState<CalendarViewMode>('month');
+  const [anchorDate, setAnchorDate] = useState<string>(() => toLocalDateString());
+  const [prefillAddDate, setPrefillAddDate] = useState<string | undefined>(undefined);
   const [pendingEditSessionId, setPendingEditSessionId] = useState<string | null>(null);
 
   useEffect(() => {
-    saveSessions(savedSessions);
-  }, [savedSessions]);
+    saveCalendarState(sessions, institutions);
+  }, [sessions, institutions]);
 
-  const handleAddDraft = useCallback((session: TeachingSession) => {
-    setDraftSessions((prev) => [...prev, session]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeView]);
+
+  const handleSaveNewSession = useCallback((newSession: CalendarSession) => {
+    setSessions((prev) => {
+      const next = [...prev, newSession];
+      setInstitutions((prevInsts) => syncInstitutionProfiles(next, prevInsts));
+      return next;
+    });
   }, []);
 
-  const handleRemoveDraft = useCallback((id: string) => {
-    setDraftSessions((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
-  const handleConvertSchedule = useCallback(() => {
-    if (draftSessions.length === 0) return;
-    setSavedSessions((prev) => [...prev, ...draftSessions]);
-    setDraftSessions([]);
-    setActiveView('my-schedule');
-  }, [draftSessions]);
-
-  const handleUpdateSession = useCallback((updated: TeachingSession) => {
-    setSavedSessions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  const handleUpdateSession = useCallback((updated: CalendarSession) => {
+    setSessions((prev) => {
+      const next = prev.map((item) => (item.id === updated.id ? updated : item));
+      setInstitutions((prevInsts) => syncInstitutionProfiles(next, prevInsts));
+      return next;
+    });
   }, []);
 
   const handleDeleteSession = useCallback((id: string) => {
-    setSavedSessions((prev) => prev.filter((item) => item.id !== id));
+    setSessions((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleUpdateSingleOccurrence = useCallback(
+    (
+      sessionId: string,
+      date: string,
+      patch: {
+        startTime: string;
+        endTime: string;
+        durationMinutes: number;
+        studentName: string;
+        institutionName: string;
+        price?: number;
+        notes?: string;
+      },
+    ) => {
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === sessionId
+            ? applySingleOccurrenceOverride(item, date, { ...patch, cancelled: false })
+            : item,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleCancelSingleOccurrence = useCallback((sessionId: string, date: string) => {
+    setSessions((prev) =>
+      prev.map((item) =>
+        item.id === sessionId
+          ? applySingleOccurrenceOverride(item, date, { cancelled: true })
+          : item,
+      ),
+    );
+  }, []);
+
+  const handleDeleteSingleOccurrence = useCallback((sessionId: string, date: string) => {
+    setSessions((prev) =>
+      prev.map((item) =>
+        item.id === sessionId ? excludeSingleOccurrence(item, date) : item,
+      ),
+    );
   }, []);
 
   const handleToggleSessionActive = useCallback(
     (id: string): ToggleActiveResult => {
-      const target = savedSessions.find((item) => item.id === id);
+      const target = sessions.find((item) => item.id === id);
       if (!target) return { ok: false };
 
       const nextIsActive = !target.isActive;
       if (nextIsActive) {
-        const conflict = findScheduleConflict(
-          {
-            day: target.day,
-            startTime: target.startTime,
-            endTime: target.endTime,
-          },
-          savedSessions,
-          target.id,
-        );
+        const candidate: CalendarSession = { ...target, isActive: true, isCancelled: false };
+        const conflict = findCalendarConflict(candidate, sessions, {
+          excludeSessionId: target.id,
+        });
         if (conflict.hasConflict) {
           return { ok: false, conflict };
         }
       }
 
-      setSavedSessions((prev) =>
+      setSessions((prev) =>
         prev.map((item) => (item.id === id ? { ...item, isActive: nextIsActive } : item)),
       );
       return { ok: true, nextIsActive };
     },
-    [savedSessions],
+    [sessions],
   );
 
-  const handleGoToManage = useCallback((sessionId?: string) => {
-    if (sessionId) {
-      setPendingEditSessionId(sessionId);
+  const handleGoToAddSession = useCallback((prefillDate?: string) => {
+    setPrefillAddDate(prefillDate);
+    setActiveView('add-session');
+  }, []);
+
+  const handleGoToCalendar = useCallback((focusDate?: string) => {
+    if (focusDate) {
+      setAnchorDate(focusDate);
     }
-    setActiveView('manage-schedule');
+    setActiveView('my-calendar');
+  }, []);
+
+  const handleEditEntireSeries = useCallback((sessionId: string) => {
+    setPendingEditSessionId(sessionId);
+    setActiveView('manage-sessions');
   }, []);
 
   const clearPendingEdit = useCallback(() => {
     setPendingEditSessionId(null);
   }, []);
 
+  const handleUpdateInstitution = useCallback((updated: InstitutionProfile) => {
+    setInstitutions((prev) => prev.map((p) => (p.key === updated.key ? updated : p)));
+  }, []);
+
+  const handleAddInstitution = useCallback((profile: InstitutionProfile) => {
+    setInstitutions((prev) => {
+      if (prev.some((p) => p.key === profile.key)) return prev;
+      return [...prev, profile].sort((a, b) => a.name.localeCompare(b.name));
+    });
+  }, []);
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-white text-[#45363A] print:min-h-0 print:bg-white">
       <Navbar
         activeView={activeView}
-        onNavigate={setActiveView}
-        totalSessions={savedSessions.length}
-        draftCount={draftSessions.length}
+        onNavigate={(view) => {
+          if (view === 'add-session') setPrefillAddDate(anchorDate);
+          setActiveView(view);
+        }}
+        totalSessions={sessions.length}
+        institutionCount={institutions.length}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {activeView === 'my-schedule' && (
-          <DashboardView
-            sessions={savedSessions}
-            onGoToAdd={() => setActiveView('add-schedule')}
-            onGoToManage={handleGoToManage}
-            onDeactivateSession={(id) => handleToggleSessionActive(id)}
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 print:max-w-none print:p-0">
+        {activeView === 'my-calendar' && (
+          <CalendarDashboardView
+            sessions={sessions}
+            institutions={institutions}
+            viewMode={calendarViewMode}
+            onChangeViewMode={setCalendarViewMode}
+            anchorDate={anchorDate}
+            onChangeAnchorDate={setAnchorDate}
+            onGoToAddSession={handleGoToAddSession}
+            onGoToManageSessions={() => setActiveView('manage-sessions')}
+            onEditEntireSeries={handleEditEntireSeries}
+            onUpdateSingleOccurrence={handleUpdateSingleOccurrence}
+            onCancelSingleOccurrence={handleCancelSingleOccurrence}
+            onDeleteSingleOccurrence={handleDeleteSingleOccurrence}
+            onDeleteEntireSeries={handleDeleteSession}
           />
         )}
 
-        {activeView === 'add-schedule' && (
-          <AddScheduleView
-            savedSessions={savedSessions}
-            draftSessions={draftSessions}
-            onAddDraft={handleAddDraft}
-            onRemoveDraft={handleRemoveDraft}
-            onConvertSchedule={handleConvertSchedule}
+        {activeView === 'add-session' && (
+          <AddSessionView
+            sessions={sessions}
+            institutions={institutions}
+            initialDate={prefillAddDate}
+            onSaveSession={handleSaveNewSession}
+            onGoToCalendar={handleGoToCalendar}
           />
         )}
 
-        {activeView === 'manage-schedule' && (
-          <ManageScheduleView
-            sessions={savedSessions}
+        {activeView === 'manage-sessions' && (
+          <ManageSessionsView
+            sessions={sessions}
+            institutions={institutions}
             initialEditSessionId={pendingEditSessionId}
             onClearInitialEdit={clearPendingEdit}
             onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
             onToggleActive={handleToggleSessionActive}
-            onGoToAdd={() => setActiveView('add-schedule')}
+            onCancelSingleOccurrence={handleCancelSingleOccurrence}
+            onDeleteSingleOccurrence={handleDeleteSingleOccurrence}
+            onGoToAdd={() => handleGoToAddSession(anchorDate)}
+          />
+        )}
+
+        {activeView === 'institutions' && (
+          <InstitutionsView
+            institutions={institutions}
+            sessions={sessions}
+            onUpdateInstitution={handleUpdateInstitution}
+            onAddInstitution={handleAddInstitution}
           />
         )}
       </main>

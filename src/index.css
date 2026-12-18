@@ -1,21 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-sans: "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-accent: "Cormorant Garamond", Georgia, serif;
+  --color-ivory: #F7F0E6;
+  --color-cream: #FFF9F0;
+  --color-burgundy: #923D52;
+  --color-dusty-rose: #D99AA5;
+  --color-sage: #A8B59A;
+  --color-forest: #405C48;
+  --color-blush: #F0D9D7;
+  --color-gold: #C4A36A;
+  --color-ink: #45363A;
+  --color-muted-ink: #897A76;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #ffffff;
+    color: #45363A;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    font-weight: 400;
   }
+}
+
+.font-accent {
+  font-family: var(--font-accent);
 }
 
 .tabular-nums {
@@ -26,11 +41,20 @@
   text-wrap: balance;
 }
 
+@page {
+  size: landscape;
+  margin: 10mm;
+}
+
 @media print {
-  .no-print {
-    display: none !important;
-  }
+  html,
   body {
     background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
   }
 }

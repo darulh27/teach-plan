@@ -1,104 +1,238 @@
 import {
+  CalendarSession,
   ConflictCheckResult,
   DAYS_OF_WEEK,
   DayOfWeek,
   DurationPreset,
-  InstitutionTheme,
+  InstitutionColorPresetId,
+  InstitutionColorTheme,
+  InstitutionProfile,
+  LegacyTeachingSession,
+  MaterializedOccurrence,
+  MonthlyStats,
+  OccurrenceOverride,
   SessionDraftInput,
-  TeachingSession,
   ValidationResult,
-  WeeklyStats,
 } from '../types/schedule';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 86_400_000;
 
-export const INSTITUTION_THEMES: InstitutionTheme[] = [
-  {
-    id: 'navy-blue',
-    bg: 'bg-blue-50',
-    border: 'border-blue-200',
-    titleText: 'text-blue-950',
-    metaText: 'text-blue-800',
-    swatch: '#1D4ED8',
-    solidBg: '#EFF6FF',
+export const INSTITUTION_COLOR_THEMES: Record<InstitutionColorPresetId, InstitutionColorTheme> = {
+  'institution-a': {
+    id: 'institution-a',
+    label: 'Vintage Burgundy & Blush',
+    bgHex: '#F0D9D7',
+    textHex: '#923D52',
+    borderHex: '#E3C0BD',
+    swatchHex: '#923D52',
   },
-  {
-    id: 'indigo',
-    bg: 'bg-indigo-50',
-    border: 'border-indigo-200',
-    titleText: 'text-indigo-950',
-    metaText: 'text-indigo-800',
-    swatch: '#4338CA',
-    solidBg: '#EEF2FF',
+  'institution-b': {
+    id: 'institution-b',
+    label: 'Sage & Forest Green',
+    bgHex: '#E3E9D9',
+    textHex: '#405C48',
+    borderHex: '#C7D3B7',
+    swatchHex: '#405C48',
   },
-  {
-    id: 'teal',
-    bg: 'bg-teal-50',
-    border: 'border-teal-200',
-    titleText: 'text-teal-950',
-    metaText: 'text-teal-800',
-    swatch: '#0F766E',
-    solidBg: '#F0FDFA',
+  'institution-c': {
+    id: 'institution-c',
+    label: 'Antique Gold & Oat',
+    bgHex: '#F3E8CF',
+    textHex: '#80633A',
+    borderHex: '#E2CEA4',
+    swatchHex: '#C4A36A',
   },
-  {
-    id: 'amber',
-    bg: 'bg-amber-50',
-    border: 'border-amber-200',
-    titleText: 'text-amber-950',
-    metaText: 'text-amber-900',
-    swatch: '#B45309',
-    solidBg: '#FFFBEB',
+  'private-tutoring': {
+    id: 'private-tutoring',
+    label: 'Muted Lavender & Plum',
+    bgHex: '#E9DFF0',
+    textHex: '#68517B',
+    borderHex: '#D5C5E2',
+    swatchHex: '#68517B',
   },
-  {
-    id: 'emerald',
-    bg: 'bg-emerald-50',
-    border: 'border-emerald-200',
-    titleText: 'text-emerald-950',
-    metaText: 'text-emerald-800',
-    swatch: '#047857',
-    solidBg: '#ECFDF5',
+  'other-sessions': {
+    id: 'other-sessions',
+    label: 'Warm Linen & Taupe',
+    bgHex: '#E9E5DF',
+    textHex: '#655B54',
+    borderHex: '#D6CFC6',
+    swatchHex: '#897A76',
   },
-  {
-    id: 'rose',
-    bg: 'bg-rose-50',
-    border: 'border-rose-200',
-    titleText: 'text-rose-950',
-    metaText: 'text-rose-800',
-    swatch: '#BE123C',
-    solidBg: '#FFF1F2',
+  'dusty-rose': {
+    id: 'dusty-rose',
+    label: 'Dusty Rose & Mauve',
+    bgHex: '#F6E2E5',
+    textHex: '#8B3E52',
+    borderHex: '#E5BFC6',
+    swatchHex: '#D99AA5',
   },
-  {
-    id: 'sky',
-    bg: 'bg-sky-50',
-    border: 'border-sky-200',
-    titleText: 'text-sky-950',
-    metaText: 'text-sky-800',
-    swatch: '#0369A1',
-    solidBg: '#F0F9FF',
-  },
-  {
-    id: 'slate',
-    bg: 'bg-slate-100',
-    border: 'border-slate-300',
-    titleText: 'text-slate-900',
-    metaText: 'text-slate-700',
-    swatch: '#334155',
-    solidBg: '#F1F5F9',
-  },
+};
+
+export const INSTITUTION_PRESET_ORDER: InstitutionColorPresetId[] = [
+  'institution-a',
+  'institution-b',
+  'institution-c',
+  'private-tutoring',
+  'other-sessions',
+  'dusty-rose',
 ];
+
+export const MONTH_NAMES_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+// ==================== DATE & TIME HELPERS ====================
 
 export function isValidTimeString(time: string): boolean {
   return TIME_REGEX.test(time);
 }
 
+export function isValidDateString(dateStr: string): boolean {
+  const match = DATE_REGEX.exec(dateStr);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  return (
+    utc.getUTCFullYear() === year &&
+    utc.getUTCMonth() === month - 1 &&
+    utc.getUTCDate() === day
+  );
+}
+
+export function parseDateParts(dateStr: string): { year: number; month: number; day: number } | null {
+  if (!isValidDateString(dateStr)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return { year: y, month: m, day: d };
+}
+
+export function formatDateParts(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function toLocalDateString(date: Date = new Date()): string {
+  return formatDateParts(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+export function toLocalTimeString(date: Date = new Date()): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function dateStringToUtcMs(dateStr: string): number {
+  const parts = parseDateParts(dateStr);
+  if (!parts) return NaN;
+  return Date.UTC(parts.year, parts.month - 1, parts.day);
+}
+
+export function utcMsToDateString(utcMs: number): string {
+  const d = new Date(utcMs);
+  return formatDateParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+export function addDaysToDateString(dateStr: string, days: number): string {
+  const ms = dateStringToUtcMs(dateStr);
+  if (Number.isNaN(ms)) return dateStr;
+  return utcMsToDateString(ms + days * MS_PER_DAY);
+}
+
+export function getDayOfWeekFromDate(dateStr: string): DayOfWeek {
+  const ms = dateStringToUtcMs(dateStr);
+  if (Number.isNaN(ms)) return 'Senin';
+  const jsDay = new Date(ms).getUTCDay(); // 0=Sun, 1=Mon, ...
+  const mondayFirstIdx = jsDay === 0 ? 6 : jsDay - 1;
+  return DAYS_OF_WEEK[mondayFirstIdx];
+}
+
+export function getWeekStartMonday(dateStr: string): string {
+  const ms = dateStringToUtcMs(dateStr);
+  if (Number.isNaN(ms)) return dateStr;
+  const jsDay = new Date(ms).getUTCDay();
+  const offsetToMonday = jsDay === 0 ? -6 : 1 - jsDay;
+  return utcMsToDateString(ms + offsetToMonday * MS_PER_DAY);
+}
+
+export function getMonthBounds(year: number, month1To12: number): {
+  startDate: string;
+  endDate: string;
+  daysInMonth: number;
+} {
+  const daysInMonth = new Date(Date.UTC(year, month1To12, 0)).getUTCDate();
+  return {
+    startDate: formatDateParts(year, month1To12, 1),
+    endDate: formatDateParts(year, month1To12, daysInMonth),
+    daysInMonth,
+  };
+}
+
+/**
+ * Generates a 35- or 42-cell Monday-first calendar grid for a given year & month (1..12).
+ */
+export function buildMonthCalendarGrid(year: number, month1To12: number): Array<{
+  date: string;
+  dayNumber: number;
+  isCurrentMonth: boolean;
+  isWeekend: boolean;
+}> {
+  const { startDate, daysInMonth } = getMonthBounds(year, month1To12);
+  const gridStart = getWeekStartMonday(startDate);
+  const firstOffsetDays = Math.round((dateStringToUtcMs(startDate) - dateStringToUtcMs(gridStart)) / MS_PER_DAY);
+  const totalCells = firstOffsetDays + daysInMonth > 35 ? 42 : 35;
+
+  const cells: Array<{
+    date: string;
+    dayNumber: number;
+    isCurrentMonth: boolean;
+    isWeekend: boolean;
+  }> = [];
+
+  for (let i = 0; i < totalCells; i += 1) {
+    const date = addDaysToDateString(gridStart, i);
+    const parts = parseDateParts(date)!;
+    const dow = getDayOfWeekFromDate(date);
+    cells.push({
+      date,
+      dayNumber: parts.day,
+      isCurrentMonth: parts.year === year && parts.month === month1To12,
+      isWeekend: dow === 'Sabtu' || dow === 'Minggu',
+    });
+  }
+
+  return cells;
+}
+
+export function formatDisplayDate(dateStr: string): string {
+  const parts = parseDateParts(dateStr);
+  if (!parts) return dateStr;
+  const monthShort = MONTH_NAMES_EN[parts.month - 1]?.slice(0, 3) ?? '';
+  const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dowIdx = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  return `${dayNamesEn[dowIdx]}, ${monthShort} ${parts.day}, ${parts.year}`;
+}
+
+export function formatMonthYearTitle(year: number, month1To12: number): string {
+  const name = MONTH_NAMES_EN[month1To12 - 1] ?? '';
+  return `${name} ${year}`;
+}
+
 export function timeToMinutes(time: string): number {
   const match = TIME_REGEX.exec(time);
-  if (!match) {
-    return NaN;
-  }
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  return hours * 60 + minutes;
+  if (!match) return NaN;
+  return Number(match[1]) * 60 + Number(match[2]);
 }
 
 export function minutesToTime(totalMinutes: number): string {
@@ -137,19 +271,13 @@ export function detectDurationPreset(durationMinutes: number): DurationPreset {
 }
 
 export function formatDurationLabel(durationMinutes: number): string {
-  if (durationMinutes <= 0) return '0 menit';
+  if (durationMinutes <= 0) return '0 min';
   const hours = Math.floor(durationMinutes / 60);
   const mins = durationMinutes % 60;
-  if (hours === 0) {
-    return `${mins} menit`;
-  }
-  if (mins === 0) {
-    return `${hours} jam`;
-  }
-  if (mins === 30) {
-    return `${hours},5 jam`;
-  }
-  return `${hours} jam ${mins} mnt`;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return hours === 1 ? '1 hr' : `${hours} hrs`;
+  if (mins === 30) return `${hours}.5 hrs`;
+  return `${hours}h ${mins}m`;
 }
 
 export function formatRupiah(amount: number): string {
@@ -163,42 +291,60 @@ export function parsePriceInput(raw: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+// ==================== VALIDATION ====================
+
 export function validateSessionInput(input: SessionDraftInput): ValidationResult {
   const errors: ValidationResult['errors'] = {};
 
   if (!input.studentName.trim()) {
-    errors.studentName = 'Nama siswa wajib diisi.';
+    errors.studentName = 'Student name is required.';
   }
 
   if (!input.institutionName.trim()) {
-    errors.institutionName = 'Nama lembaga wajib diisi.';
+    errors.institutionName = 'Institution name is required.';
   }
 
-  if (!DAYS_OF_WEEK.includes(input.day)) {
-    errors.day = 'Pilih hari yang valid (Senin–Minggu).';
+  if (!isValidDateString(input.date)) {
+    errors.date = 'Please select a valid date.';
   }
 
   if (!isValidTimeString(input.startTime)) {
-    errors.startTime = 'Format jam mulai tidak valid.';
+    errors.startTime = 'Enter a valid start time.';
   }
 
   if (!isValidTimeString(input.endTime)) {
-    errors.endTime = 'Format jam selesai tidak valid.';
+    errors.endTime = 'Enter a valid end time.';
   }
 
   if (isValidTimeString(input.startTime) && isValidTimeString(input.endTime)) {
     const startMins = timeToMinutes(input.startTime);
     const endMins = timeToMinutes(input.endTime);
     if (endMins <= startMins) {
-      errors.endTime = 'Jam selesai harus lebih besar dari jam mulai.';
+      errors.endTime = 'End time must be after start time.';
     } else if (endMins - startMins < 15) {
-      errors.endTime = 'Durasi sesi minimal 15 menit.';
+      errors.endTime = 'Minimum session duration is 15 minutes.';
+    }
+  }
+
+  if (input.sessionType === 'recurring') {
+    if (!input.daysOfWeek || input.daysOfWeek.length === 0) {
+      errors.daysOfWeek = 'Select at least one teaching day for recurring sessions.';
+    }
+    if (!Number.isFinite(input.intervalWeeks) || input.intervalWeeks < 1 || input.intervalWeeks > 12) {
+      errors.intervalWeeks = 'Recurrence interval must be between 1 and 12 weeks.';
+    }
+    if (input.hasEndDate) {
+      if (!input.endDate || !isValidDateString(input.endDate)) {
+        errors.endDate = 'Select a valid end date.';
+      } else if (isValidDateString(input.date) && input.endDate < input.date) {
+        errors.endDate = 'End date cannot be earlier than start date.';
+      }
     }
   }
 
   if (input.price !== undefined) {
     if (!Number.isFinite(input.price) || input.price < 0) {
-      errors.price = 'Harga tidak boleh bernilai negatif.';
+      errors.price = 'Teaching fee cannot be negative.';
     }
   }
 
@@ -207,6 +353,157 @@ export function validateSessionInput(input: SessionDraftInput): ValidationResult
     errors,
   };
 }
+
+// ==================== RECURRENCE & OCCURRENCE EXPANSION ====================
+
+export function doesSessionOccurOnDate(session: CalendarSession, targetDate: string): boolean {
+  if (!isValidDateString(targetDate) || !isValidDateString(session.date)) {
+    return false;
+  }
+
+  if (session.sessionType === 'one-time') {
+    return session.date === targetDate;
+  }
+
+  if (targetDate < session.date) {
+    return false;
+  }
+
+  if (session.endDate && targetDate > session.endDate) {
+    return false;
+  }
+
+  if (session.excludedDates?.includes(targetDate)) {
+    return false;
+  }
+
+  const dow = getDayOfWeekFromDate(targetDate);
+  if (!session.daysOfWeek.includes(dow)) {
+    return false;
+  }
+
+  const interval = Math.max(1, session.intervalWeeks || 1);
+  if (interval === 1) {
+    return true;
+  }
+
+  const anchorMondayMs = dateStringToUtcMs(getWeekStartMonday(session.date));
+  const targetMondayMs = dateStringToUtcMs(getWeekStartMonday(targetDate));
+  const diffWeeks = Math.round((targetMondayMs - anchorMondayMs) / (7 * MS_PER_DAY));
+  return diffWeeks >= 0 && diffWeeks % interval === 0;
+}
+
+export function buildOccurrenceForDate(
+  session: CalendarSession,
+  date: string,
+  referenceNow: { todayDate: string; nowTime: string } = {
+    todayDate: toLocalDateString(),
+    nowTime: toLocalTimeString(),
+  },
+): MaterializedOccurrence | null {
+  if (!doesSessionOccurOnDate(session, date)) {
+    return null;
+  }
+
+  const override = session.overrides?.[date];
+  const startTime = override?.startTime ?? session.startTime;
+  const endTime = override?.endTime ?? session.endTime;
+  const durationMinutes =
+    override?.durationMinutes ?? calculateDurationMinutes(startTime, endTime);
+  const isCancelled = Boolean(session.isCancelled || override?.cancelled || !session.isActive);
+  const isCompleted =
+    !isCancelled &&
+    (date < referenceNow.todayDate ||
+      (date === referenceNow.todayDate && endTime <= referenceNow.nowTime));
+
+  return {
+    occurrenceKey: `${session.id}__${date}`,
+    sessionId: session.id,
+    date,
+    dayOfWeek: getDayOfWeekFromDate(date),
+    studentName: override?.studentName ?? session.studentName,
+    institutionName: override?.institutionName ?? session.institutionName,
+    sessionType: session.sessionType,
+    startTime,
+    endTime,
+    durationMinutes,
+    price: override?.price !== undefined ? override.price : session.price,
+    notes: override?.notes !== undefined ? override.notes : session.notes,
+    isActive: session.isActive,
+    isCancelled,
+    isOverridden: Boolean(override),
+    isCompleted,
+    sourceSession: session,
+  };
+}
+
+export function expandSessionsInRange(
+  sessions: CalendarSession[],
+  rangeStartDate: string,
+  rangeEndDate: string,
+  options: {
+    includeInactiveOrCancelled?: boolean;
+    referenceNow?: { todayDate: string; nowTime: string };
+  } = {},
+): MaterializedOccurrence[] {
+  const startMs = dateStringToUtcMs(rangeStartDate);
+  const endMs = dateStringToUtcMs(rangeEndDate);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+    return [];
+  }
+
+  const includeInactiveOrCancelled = options.includeInactiveOrCancelled ?? false;
+  const referenceNow = options.referenceNow ?? {
+    todayDate: toLocalDateString(),
+    nowTime: toLocalTimeString(),
+  };
+
+  const results: MaterializedOccurrence[] = [];
+
+  for (const session of sessions) {
+    if (!includeInactiveOrCancelled && (!session.isActive || session.isCancelled)) {
+      continue;
+    }
+
+    if (session.sessionType === 'one-time') {
+      if (session.date >= rangeStartDate && session.date <= rangeEndDate) {
+        const occ = buildOccurrenceForDate(session, session.date, referenceNow);
+        if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
+          results.push(occ);
+        }
+      }
+      continue;
+    }
+
+    // Recurring session: iterate dates within [max(rangeStart, session.date), min(rangeEnd, session.endDate)]
+    const effectiveStart = session.date > rangeStartDate ? session.date : rangeStartDate;
+    const effectiveEnd =
+      session.endDate && session.endDate < rangeEndDate ? session.endDate : rangeEndDate;
+    if (effectiveEnd < effectiveStart) {
+      continue;
+    }
+
+    const effStartMs = dateStringToUtcMs(effectiveStart);
+    const effEndMs = dateStringToUtcMs(effectiveEnd);
+
+    for (let ms = effStartMs; ms <= effEndMs; ms += MS_PER_DAY) {
+      const dateStr = utcMsToDateString(ms);
+      const occ = buildOccurrenceForDate(session, dateStr, referenceNow);
+      if (occ && (includeInactiveOrCancelled || !occ.isCancelled)) {
+        results.push(occ);
+      }
+    }
+  }
+
+  results.sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
+  });
+
+  return results;
+}
+
+// ==================== CONFLICT DETECTION ====================
 
 export function doTimeRangesOverlap(
   startA: string,
@@ -226,158 +523,178 @@ export function doTimeRangesOverlap(
   return a0 < b1 && b0 < a1;
 }
 
-export function findScheduleConflict(
-  candidate: Pick<SessionDraftInput, 'day' | 'startTime' | 'endTime'>,
-  existingSessions: TeachingSession[],
-  excludeSessionId?: string,
+/**
+ * Checks whether a candidate session (one-time or recurring) conflicts with any existing
+ * active one-time or recurring occurrence across a 365-day conflict horizon.
+ */
+export function findCalendarConflict(
+  candidate: CalendarSession,
+  existingSessions: CalendarSession[],
+  options: {
+    excludeSessionId?: string;
+    singleOccurrenceDate?: string;
+    horizonDays?: number;
+  } = {},
 ): ConflictCheckResult {
-  const candidateStart = timeToMinutes(candidate.startTime);
-  const candidateEnd = timeToMinutes(candidate.endTime);
+  const noConflict: ConflictCheckResult = {
+    hasConflict: false,
+    conflictingOccurrence: null,
+    title: null,
+    message: null,
+  };
 
-  if (Number.isNaN(candidateStart) || Number.isNaN(candidateEnd) || candidateEnd <= candidateStart) {
-    return {
-      hasConflict: false,
-      conflictingSession: null,
-      message: null,
-    };
+  if (!candidate.isActive || candidate.isCancelled) {
+    return noConflict;
   }
 
-  const conflict = existingSessions.find((session) => {
-    if (excludeSessionId && session.id === excludeSessionId) {
-      return false;
-    }
-    if (!session.isActive) {
-      return false;
-    }
-    if (session.day !== candidate.day) {
-      return false;
-    }
-    return doTimeRangesOverlap(
-      candidate.startTime,
-      candidate.endTime,
-      session.startTime,
-      session.endTime,
-    );
+  const others = existingSessions.filter((s) => {
+    if (options.excludeSessionId && s.id === options.excludeSessionId) return false;
+    return s.isActive && !s.isCancelled;
   });
 
-  if (!conflict) {
-    return {
-      hasConflict: false,
-      conflictingSession: null,
-      message: null,
-    };
+  // Collect candidate occurrences to check
+  let candidateOccurrences: MaterializedOccurrence[] = [];
+
+  if (options.singleOccurrenceDate) {
+    const occ = buildOccurrenceForDate(candidate, options.singleOccurrenceDate);
+    if (occ && !occ.isCancelled) {
+      candidateOccurrences = [occ];
+    }
+  } else if (candidate.sessionType === 'one-time') {
+    const occ = buildOccurrenceForDate(candidate, candidate.date);
+    if (occ && !occ.isCancelled) {
+      candidateOccurrences = [occ];
+    }
+  } else {
+    const horizonDays = options.horizonDays ?? Math.max(365, candidate.intervalWeeks * 90);
+    const horizonEnd = addDaysToDateString(candidate.date, horizonDays);
+    const effectiveEnd =
+      candidate.endDate && candidate.endDate < horizonEnd ? candidate.endDate : horizonEnd;
+    candidateOccurrences = expandSessionsInRange([candidate], candidate.date, effectiveEnd);
   }
 
-  return {
-    hasConflict: true,
-    conflictingSession: conflict,
-    message: `Jadwal bentrok! Kamu sudah memiliki sesi mengajar dengan ${conflict.studentName} pada hari dan waktu tersebut.`,
-  };
+  if (candidateOccurrences.length === 0) {
+    return noConflict;
+  }
+
+  const minDate = candidateOccurrences[0].date;
+  const maxDate = candidateOccurrences[candidateOccurrences.length - 1].date;
+  const existingOccurrences = expandSessionsInRange(others, minDate, maxDate);
+
+  // Also check candidate against same series' other dates if editing a single occurrence?
+  // Already handled when excludeSessionId is passed; when editing single occurrence on another date,
+  // we check against all other occurrences on that date excluding the same session+date!
+  const sameDateMap = new Map<string, MaterializedOccurrence[]>();
+  for (const existing of existingOccurrences) {
+    const list = sameDateMap.get(existing.date) ?? [];
+    list.push(existing);
+    sameDateMap.set(existing.date, list);
+  }
+
+  for (const cand of candidateOccurrences) {
+    const sameDayExisting = sameDateMap.get(cand.date);
+    if (!sameDayExisting) continue;
+
+    for (const existing of sameDayExisting) {
+      if (doTimeRangesOverlap(cand.startTime, cand.endTime, existing.startTime, existing.endTime)) {
+        const formattedDate = formatDisplayDate(existing.date);
+        return {
+          hasConflict: true,
+          conflictingOccurrence: existing,
+          title: 'Schedule Conflict Detected!',
+          message: `You already have a teaching session with ${existing.studentName} on ${formattedDate} from ${existing.startTime} to ${existing.endTime}.`,
+        };
+      }
+    }
+  }
+
+  return noConflict;
 }
 
-export function getActiveSessions(sessions: TeachingSession[]): TeachingSession[] {
-  return sessions.filter((s) => s.isActive);
-}
+// ==================== MONTHLY STATISTICS ====================
 
-export function computeWeeklyStats(sessions: TeachingSession[]): WeeklyStats {
-  const activeSessions = getActiveSessions(sessions);
-  const inactiveSessions = sessions.length - activeSessions.length;
-  const totalSessions = activeSessions.length;
-  const totalMinutes = activeSessions.reduce((sum, s) => sum + Math.max(0, s.durationMinutes), 0);
+export function computeMonthlyStats(
+  sessions: CalendarSession[],
+  year: number,
+  month1To12: number,
+): MonthlyStats {
+  const { startDate, endDate } = getMonthBounds(year, month1To12);
+  const occurrences = expandSessionsInRange(sessions, startDate, endDate, {
+    includeInactiveOrCancelled: false,
+  });
+
+  let oneTimeSessions = 0;
+  let recurringOccurrences = 0;
+  let totalMinutes = 0;
+  let monthlyIncome = 0;
+  const students = new Set<string>();
+  const institutions = new Set<string>();
+
+  for (const occ of occurrences) {
+    if (occ.sessionType === 'one-time') {
+      oneTimeSessions += 1;
+    } else {
+      recurringOccurrences += 1;
+    }
+    totalMinutes += Math.max(0, occ.durationMinutes);
+    if (typeof occ.price === 'number' && Number.isFinite(occ.price) && occ.price > 0) {
+      monthlyIncome += occ.price;
+    }
+    const studentKey = occ.studentName.trim().toLowerCase();
+    const instKey = normalizeInstitutionKey(occ.institutionName);
+    if (studentKey) students.add(studentKey);
+    if (instKey) institutions.add(instKey);
+  }
 
   const wholeHours = Math.floor(totalMinutes / 60);
-  const remainderMinutes = totalMinutes % 60;
-
-  let totalHoursLabel = '0 jam';
+  const remMins = totalMinutes % 60;
+  let totalHoursLabel = '0 hrs';
   if (totalMinutes > 0) {
-    if (remainderMinutes === 0) {
-      totalHoursLabel = `${wholeHours} jam`;
-    } else if (remainderMinutes === 30) {
-      totalHoursLabel = `${wholeHours},5 jam`;
+    if (remMins === 0) {
+      totalHoursLabel = wholeHours === 1 ? '1 hr' : `${wholeHours} hrs`;
+    } else if (remMins === 30) {
+      totalHoursLabel = `${wholeHours}.5 hrs`;
     } else {
-      const decimalHours = (totalMinutes / 60).toFixed(1).replace('.', ',');
-      totalHoursLabel = `${decimalHours} jam`;
+      totalHoursLabel = `${(totalMinutes / 60).toFixed(1)} hrs`;
     }
   }
 
-  const studentSet = new Set(
-    activeSessions.map((s) => s.studentName.trim().toLowerCase()).filter(Boolean),
-  );
-  const institutionSet = new Set(
-    activeSessions.map((s) => s.institutionName.trim().toLowerCase()).filter(Boolean),
-  );
-
-  const totalWeeklyRevenue = activeSessions.reduce(
-    (sum, s) => sum + (typeof s.price === 'number' && Number.isFinite(s.price) && s.price > 0 ? s.price : 0),
-    0,
-  );
+  const pausedCount = sessions.filter((s) => !s.isActive).length;
 
   return {
-    totalSessions,
+    totalSessions: occurrences.length,
+    oneTimeSessions,
+    recurringOccurrences,
     totalMinutes,
     totalHoursLabel,
-    uniqueStudents: studentSet.size,
-    uniqueInstitutions: institutionSet.size,
-    inactiveSessions,
-    totalWeeklyRevenue,
+    activeStudents: students.size,
+    activeInstitutions: institutions.size,
+    monthlyIncome,
+    pausedCount,
   };
 }
 
-export function normalizeInstitutionKey(name: string): string {
-  return name.trim().toLowerCase();
-}
+// ==================== TIMETABLE RANGE (WEEK VIEW) ====================
 
-export function buildInstitutionColorMap(
-  sessions: TeachingSession[],
-): Map<string, { displayName: string; theme: InstitutionTheme }> {
-  const map = new Map<string, { displayName: string; theme: InstitutionTheme }>();
-  const uniqueNames: Array<{ key: string; displayName: string }> = [];
-
-  for (const session of sessions) {
-    const trimmed = session.institutionName.trim();
-    if (!trimmed) continue;
-    const key = normalizeInstitutionKey(trimmed);
-    if (!uniqueNames.some((item) => item.key === key)) {
-      uniqueNames.push({ key, displayName: trimmed });
-    }
-  }
-
-  uniqueNames.sort((a, b) => a.key.localeCompare(b.key));
-
-  uniqueNames.forEach((item, index) => {
-    const theme = INSTITUTION_THEMES[index % INSTITUTION_THEMES.length];
-    map.set(item.key, {
-      displayName: item.displayName,
-      theme,
-    });
-  });
-
-  return map;
-}
-
-export function computeTimetableHourRange(sessions: TeachingSession[]): {
+export function computeTimetableHourRange(occurrences: MaterializedOccurrence[]): {
   startHour: number;
   endHour: number;
 } {
   const DEFAULT_START = 9;
-  const DEFAULT_END = 22;
+  const DEFAULT_END = 20;
 
-  if (sessions.length === 0) {
+  if (occurrences.length === 0) {
     return { startHour: DEFAULT_START, endHour: DEFAULT_END };
   }
 
   let minStartMinutes = Infinity;
   let maxEndMinutes = -Infinity;
 
-  for (const session of sessions) {
-    const s = timeToMinutes(session.startTime);
-    const e = timeToMinutes(session.endTime);
-    if (!Number.isNaN(s)) {
-      minStartMinutes = Math.min(minStartMinutes, s);
-    }
-    if (!Number.isNaN(e)) {
-      maxEndMinutes = Math.max(maxEndMinutes, e);
-    }
+  for (const occ of occurrences) {
+    const s = timeToMinutes(occ.startTime);
+    const e = timeToMinutes(occ.endTime);
+    if (!Number.isNaN(s)) minStartMinutes = Math.min(minStartMinutes, s);
+    if (!Number.isNaN(e)) maxEndMinutes = Math.max(maxEndMinutes, e);
   }
 
   if (!Number.isFinite(minStartMinutes) || !Number.isFinite(maxEndMinutes)) {
@@ -386,47 +703,246 @@ export function computeTimetableHourRange(sessions: TeachingSession[]): {
 
   const earliestHour = Math.floor(minStartMinutes / 60);
   const latestHour = Math.ceil(maxEndMinutes / 60);
-
   const startHour = Math.max(0, earliestHour);
   const minComfortEnd = Math.min(22, startHour + 4);
-  const endHour =
-    latestHour > 22
-      ? Math.min(24, latestHour)
-      : Math.max(latestHour, minComfortEnd);
+  const endHour = latestHour > 22 ? Math.min(24, latestHour) : Math.max(latestHour, minComfortEnd);
 
   return { startHour, endHour };
 }
 
-export function sortSessionsChronologically(sessions: TeachingSession[]): TeachingSession[] {
-  const dayOrder = new Map<DayOfWeek, number>(DAYS_OF_WEEK.map((day, idx) => [day, idx]));
-  return [...sessions].sort((a, b) => {
-    const dayDiff = (dayOrder.get(a.day) ?? 0) - (dayOrder.get(b.day) ?? 0);
-    if (dayDiff !== 0) return dayDiff;
-    return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
-  });
+// ==================== INSTITUTIONS & COLORS ====================
+
+export function normalizeInstitutionKey(name: string): string {
+  return name.trim().toLowerCase();
 }
 
-export function createSessionFromDraft(
+export function inferDefaultPresetForInstitution(
+  institutionName: string,
+  fallbackIndex: number,
+): InstitutionColorPresetId {
+  const lower = normalizeInstitutionKey(institutionName);
+  if (lower.includes('privat') || lower.includes('private') || lower.includes('mandiri')) {
+    return 'private-tutoring';
+  }
+  const cycle: InstitutionColorPresetId[] = [
+    'institution-a',
+    'institution-b',
+    'institution-c',
+    'private-tutoring',
+    'other-sessions',
+    'dusty-rose',
+  ];
+  return cycle[fallbackIndex % cycle.length];
+}
+
+export function syncInstitutionProfiles(
+  sessions: CalendarSession[],
+  existingProfiles: InstitutionProfile[],
+): InstitutionProfile[] {
+  const byKey = new Map<string, InstitutionProfile>();
+  for (const profile of existingProfiles) {
+    byKey.set(profile.key, profile);
+  }
+
+  const uniqueNames: Array<{ key: string; name: string }> = [];
+  for (const session of sessions) {
+    const trimmed = session.institutionName.trim();
+    if (!trimmed) continue;
+    const key = normalizeInstitutionKey(trimmed);
+    if (!uniqueNames.some((n) => n.key === key)) {
+      uniqueNames.push({ key, name: trimmed });
+    }
+  }
+
+  uniqueNames.sort((a, b) => a.key.localeCompare(b.key));
+
+  uniqueNames.forEach((item, idx) => {
+    if (!byKey.has(item.key)) {
+      byKey.set(item.key, {
+        key: item.key,
+        name: item.name,
+        colorPresetId: inferDefaultPresetForInstitution(item.name, idx),
+      });
+    }
+  });
+
+  return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function resolveInstitutionColors(
+  institutionName: string,
+  profiles: InstitutionProfile[],
+  fallbackIndex = 0,
+): { bgHex: string; textHex: string; borderHex: string; swatchHex: string } {
+  const key = normalizeInstitutionKey(institutionName);
+  const profile = profiles.find((p) => p.key === key);
+
+  if (profile?.customBgHex && profile?.customTextHex) {
+    return {
+      bgHex: profile.customBgHex,
+      textHex: profile.customTextHex,
+      borderHex: profile.customTextHex + '40',
+      swatchHex: profile.customTextHex,
+    };
+  }
+
+  const presetId =
+    profile?.colorPresetId ?? inferDefaultPresetForInstitution(institutionName, fallbackIndex);
+  const theme = INSTITUTION_COLOR_THEMES[presetId] ?? INSTITUTION_COLOR_THEMES['other-sessions'];
+  return {
+    bgHex: theme.bgHex,
+    textHex: theme.textHex,
+    borderHex: theme.borderHex,
+    swatchHex: theme.swatchHex,
+  };
+}
+
+// ==================== CREATION & SERIES MUTATION HELPERS ====================
+
+export function createCalendarSessionFromDraft(
   input: SessionDraftInput,
   id?: string,
   isActive = true,
-): TeachingSession {
+): CalendarSession {
   const durationMinutes = calculateDurationMinutes(input.startTime, input.endTime);
   const normalizedPrice =
     typeof input.price === 'number' && Number.isFinite(input.price) && input.price >= 0
       ? Math.round(input.price)
       : undefined;
+
+  const isRecurring = input.sessionType === 'recurring';
+  const daysOfWeek = isRecurring
+    ? Array.from(
+        new Set(
+          input.daysOfWeek.length > 0 ? input.daysOfWeek : [getDayOfWeekFromDate(input.date)],
+        ),
+      )
+    : [getDayOfWeekFromDate(input.date)];
+
   return {
     id: id ?? `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     studentName: input.studentName.trim(),
     institutionName: input.institutionName.trim(),
-    day: input.day,
+    sessionType: input.sessionType,
+    date: input.date,
     startTime: input.startTime,
     endTime: input.endTime,
     durationMinutes,
+    daysOfWeek,
+    intervalWeeks: isRecurring ? Math.max(1, Math.round(input.intervalWeeks || 1)) : 1,
+    endDate: isRecurring && input.hasEndDate && input.endDate ? input.endDate : undefined,
     price: normalizedPrice,
     notes: input.notes?.trim() ? input.notes.trim() : undefined,
     isActive,
+    isCancelled: false,
     createdAt: Date.now(),
   };
+}
+
+export function applySingleOccurrenceOverride(
+  session: CalendarSession,
+  occurrenceDate: string,
+  patch: OccurrenceOverride,
+): CalendarSession {
+  const existingOverrides = session.overrides ?? {};
+  const currentOverride = existingOverrides[occurrenceDate] ?? {};
+  return {
+    ...session,
+    overrides: {
+      ...existingOverrides,
+      [occurrenceDate]: {
+        ...currentOverride,
+        ...patch,
+      },
+    },
+  };
+}
+
+export function excludeSingleOccurrence(
+  session: CalendarSession,
+  occurrenceDate: string,
+): CalendarSession {
+  const existingExcluded = session.excludedDates ?? [];
+  const nextExcluded = existingExcluded.includes(occurrenceDate)
+    ? existingExcluded
+    : [...existingExcluded, occurrenceDate];
+  const nextOverrides = session.overrides ? { ...session.overrides } : undefined;
+  if (nextOverrides && occurrenceDate in nextOverrides) {
+    delete nextOverrides[occurrenceDate];
+  }
+  return {
+    ...session,
+    excludedDates: nextExcluded,
+    overrides: nextOverrides && Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
+  };
+}
+
+export function formatRecurrenceSummary(session: CalendarSession): string {
+  if (session.sessionType === 'one-time') {
+    return `One-Time · ${formatDisplayDate(session.date)}`;
+  }
+  const dayShorts = session.daysOfWeek.map((d) => {
+    const map: Record<DayOfWeek, string> = {
+      Senin: 'Mon',
+      Selasa: 'Tue',
+      Rabu: 'Wed',
+      Kamis: 'Thu',
+      Jumat: 'Fri',
+      Sabtu: 'Sat',
+      Minggu: 'Sun',
+    };
+    return map[d];
+  });
+  const freq =
+    session.intervalWeeks <= 1 ? 'Weekly' : `Every ${session.intervalWeeks} wks`;
+  const endPart = session.endDate ? `until ${formatDisplayDate(session.endDate)}` : 'Ongoing';
+  return `${freq} (${dayShorts.join(', ')}) · ${endPart}`;
+}
+
+// ==================== LEGACY V1 MIGRATION ====================
+
+export function migrateLegacySessionsToCalendar(
+  legacySessions: LegacyTeachingSession[],
+): CalendarSession[] {
+  return legacySessions.map((legacy) => {
+    const createdDate = new Date(
+      typeof legacy.createdAt === 'number' && Number.isFinite(legacy.createdAt)
+        ? legacy.createdAt
+        : Date.now(),
+    );
+    // Anchor migrated recurring schedule at the 1st of its creation month so it appears across
+    // the full month and all subsequent months without losing any weekly occurrence.
+    const anchorMonthStart = formatDateParts(
+      createdDate.getFullYear(),
+      createdDate.getMonth() + 1,
+      1,
+    );
+    const durationMinutes =
+      legacy.durationMinutes > 0
+        ? legacy.durationMinutes
+        : calculateDurationMinutes(legacy.startTime, legacy.endTime);
+
+    return {
+      id: legacy.id,
+      studentName: legacy.studentName.trim(),
+      institutionName: legacy.institutionName.trim(),
+      sessionType: 'recurring',
+      date: anchorMonthStart,
+      startTime: legacy.startTime,
+      endTime: legacy.endTime,
+      durationMinutes,
+      daysOfWeek: [legacy.day],
+      intervalWeeks: 1,
+      endDate: undefined,
+      price:
+        typeof legacy.price === 'number' && Number.isFinite(legacy.price) && legacy.price >= 0
+          ? Math.round(legacy.price)
+          : undefined,
+      notes: legacy.notes?.trim() ? legacy.notes.trim() : undefined,
+      isActive: typeof legacy.isActive === 'boolean' ? legacy.isActive : true,
+      isCancelled: false,
+      migratedFromLegacy: true,
+      createdAt: legacy.createdAt || Date.now(),
+    };
+  });
 }

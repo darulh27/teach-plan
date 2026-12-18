@@ -1,258 +1,332 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildInstitutionColorMap,
+  applySingleOccurrenceOverride,
+  buildMonthCalendarGrid,
   calculateDurationMinutes,
   calculateEndTime,
-  computeTimetableHourRange,
-  computeWeeklyStats,
-  createSessionFromDraft,
-  doTimeRangesOverlap,
-  findScheduleConflict,
-  formatDurationLabel,
+  computeMonthlyStats,
+  createCalendarSessionFromDraft,
+  excludeSingleOccurrence,
+  expandSessionsInRange,
+  findCalendarConflict,
   formatRupiah,
-  minutesToTime,
+  migrateLegacySessionsToCalendar,
   parsePriceInput,
-  sortSessionsChronologically,
-  timeToMinutes,
+  resolveInstitutionColors,
+  syncInstitutionProfiles,
   validateSessionInput,
 } from './scheduleLogic';
-import { TeachingSession } from '../types/schedule';
+import { CalendarSession, LegacyTeachingSession } from '../types/schedule';
 
-function makeSession(overrides: Partial<TeachingSession> = {}): TeachingSession {
+function makeCalendarSession(overrides: Partial<CalendarSession> = {}): CalendarSession {
   const startTime = overrides.startTime ?? '15:00';
   const endTime = overrides.endTime ?? '16:30';
   return {
     id: overrides.id ?? 's1',
     studentName: overrides.studentName ?? 'Raka Pratama',
     institutionName: overrides.institutionName ?? 'Bintang Pelajar',
-    day: overrides.day ?? 'Senin',
+    sessionType: overrides.sessionType ?? 'one-time',
+    date: overrides.date ?? '2026-12-21',
     startTime,
     endTime,
     durationMinutes: overrides.durationMinutes ?? calculateDurationMinutes(startTime, endTime),
+    daysOfWeek: overrides.daysOfWeek ?? ['Senin'],
+    intervalWeeks: overrides.intervalWeeks ?? 1,
+    endDate: overrides.endDate,
+    excludedDates: overrides.excludedDates,
+    overrides: overrides.overrides,
     price: overrides.price,
     notes: overrides.notes,
     isActive: overrides.isActive ?? true,
+    isCancelled: overrides.isCancelled ?? false,
     createdAt: overrides.createdAt ?? 1000,
   };
 }
 
-test('time conversion and end time calculation work accurately', () => {
-  assert.equal(timeToMinutes('08:30'), 510);
-  assert.equal(minutesToTime(510), '08:30');
-  assert.equal(calculateEndTime('15:00', 90), '16:30');
-  assert.equal(calculateEndTime('22:30', 120), '23:59');
-  assert.equal(calculateDurationMinutes('09:00', '10:30'), 90);
-  assert.equal(formatDurationLabel(60), '1 jam');
-  assert.equal(formatDurationLabel(90), '1,5 jam');
-  assert.equal(formatDurationLabel(120), '2 jam');
-  assert.equal(formatDurationLabel(75), '1 jam 15 mnt');
-});
-
-test('validation rejects missing fields or invalid time ranges', () => {
-  const invalidEmpty = validateSessionInput({
-    studentName: '  ',
-    institutionName: '',
-    day: 'Senin',
-    startTime: '10:00',
-    endTime: '11:00',
-  });
-  assert.equal(invalidEmpty.valid, false);
-  assert.ok(invalidEmpty.errors.studentName);
-  assert.ok(invalidEmpty.errors.institutionName);
-
-  const invalidEnd = validateSessionInput({
-    studentName: 'Budi',
-    institutionName: 'Kumon',
-    day: 'Selasa',
-    startTime: '14:00',
-    endTime: '13:00',
-  });
-  assert.equal(invalidEnd.valid, false);
-  assert.ok(invalidEnd.errors.endTime);
-
-  const valid = validateSessionInput({
-    studentName: 'Budi',
-    institutionName: 'Kumon',
-    day: 'Selasa',
-    startTime: '14:00',
-    endTime: '15:30',
-  });
-  assert.equal(valid.valid, true);
-});
-
-test('overlap detection allows back-to-back sessions and flags overlaps', () => {
-  // Back-to-back does NOT overlap
-  assert.equal(doTimeRangesOverlap('15:00', '16:30', '16:30', '18:00'), false);
-  assert.equal(doTimeRangesOverlap('16:30', '18:00', '15:00', '16:30'), false);
-
-  // Partial overlap
-  assert.equal(doTimeRangesOverlap('15:00', '16:30', '16:00', '17:00'), true);
-  // Contained inside
-  assert.equal(doTimeRangesOverlap('14:00', '18:00', '15:00', '16:00'), true);
-  // Exact match
-  assert.equal(doTimeRangesOverlap('15:00', '16:30', '15:00', '16:30'), true);
-});
-
-test('findScheduleConflict returns exact message and conflicting session', () => {
-  const existing = [
-    makeSession({
-      id: 'existing-1',
+test('legacy v1 weekly sessions migrate losslessly into recurring weekly calendar sessions', () => {
+  const legacy: LegacyTeachingSession[] = [
+    {
+      id: 'leg-1',
       studentName: 'Raka Pratama',
       institutionName: 'Bintang Pelajar',
       day: 'Senin',
       startTime: '15:00',
       endTime: '16:30',
+      durationMinutes: 90,
+      price: 150000,
+      notes: 'Math',
+      isActive: true,
+      createdAt: new Date(2026, 11, 11).getTime(),
+    },
+    {
+      id: 'leg-2',
+      studentName: 'Tono Libur',
+      institutionName: 'Kumon',
+      day: 'Rabu',
+      startTime: '16:00',
+      endTime: '17:00',
+      durationMinutes: 60,
+      price: 100000,
+      isActive: false,
+      createdAt: new Date(2026, 11, 11).getTime(),
+    },
+  ];
+
+  const migrated = migrateLegacySessionsToCalendar(legacy);
+  assert.equal(migrated.length, 2);
+  assert.equal(migrated[0].sessionType, 'recurring');
+  assert.deepEqual(migrated[0].daysOfWeek, ['Senin']);
+  assert.equal(migrated[0].intervalWeeks, 1);
+  assert.equal(migrated[0].date, '2026-12-01');
+  assert.equal(migrated[0].price, 150000);
+  assert.equal(migrated[0].isActive, true);
+  assert.equal(migrated[1].isActive, false);
+  assert.equal(migrated[1].id, 'leg-2');
+});
+
+test('one-time sessions appear only on their selected date and do not repeat', () => {
+  const dec20 = makeCalendarSession({
+    id: 'one-1',
+    sessionType: 'one-time',
+    date: '2026-12-20',
+    startTime: '10:00',
+    endTime: '11:30',
+  });
+  const dec27 = makeCalendarSession({
+    id: 'one-2',
+    sessionType: 'one-time',
+    date: '2026-12-27',
+    startTime: '10:00',
+    endTime: '11:30',
+  });
+
+  const occs = expandSessionsInRange([dec20, dec27], '2026-12-01', '2027-01-31');
+  assert.deepEqual(
+    occs.map((o) => o.date),
+    ['2026-12-20', '2026-12-27'],
+  );
+});
+
+test('recurring sessions expand across multiple months with multi-day, custom intervals, end dates, and single-occurrence overrides', () => {
+  // Dec 7, 2026 is a Monday. Every 2 weeks on Mon & Wed until Dec 25, 2026:
+  // Week 0 (Dec 7..13): Dec 7 (Mon), Dec 9 (Wed)
+  // Week 2 (Dec 21..27): Dec 21 (Mon), Dec 23 (Wed)
+  let recurring = makeCalendarSession({
+    id: 'rec-1',
+    sessionType: 'recurring',
+    date: '2026-12-07',
+    daysOfWeek: ['Senin', 'Rabu'],
+    intervalWeeks: 2,
+    endDate: '2026-12-25',
+    startTime: '16:00',
+    endTime: '17:30',
+    price: 175000,
+  });
+
+  const initial = expandSessionsInRange([recurring], '2026-12-01', '2027-01-31');
+  assert.deepEqual(
+    initial.map((o) => o.date),
+    ['2026-12-07', '2026-12-09', '2026-12-21', '2026-12-23'],
+  );
+
+  // Edit only Dec 9 time
+  recurring = applySingleOccurrenceOverride(recurring, '2026-12-09', {
+    startTime: '18:00',
+    endTime: '19:00',
+    durationMinutes: 60,
+  });
+  // Delete only Dec 21 occurrence
+  recurring = excludeSingleOccurrence(recurring, '2026-12-21');
+
+  const afterMutations = expandSessionsInRange([recurring], '2026-12-01', '2026-12-31');
+  assert.deepEqual(
+    afterMutations.map((o) => `${o.date}:${o.startTime}`),
+    ['2026-12-07:16:00', '2026-12-09:18:00', '2026-12-23:16:00'],
+  );
+});
+
+test('conflict detection catches overlaps between one-time and recurring sessions across dates', () => {
+  const recurringMon = makeCalendarSession({
+    id: 'rec-mon',
+    studentName: 'Raka Pratama',
+    institutionName: 'Bintang Pelajar',
+    sessionType: 'recurring',
+    date: '2026-12-07',
+    daysOfWeek: ['Senin'],
+    intervalWeeks: 1,
+    startTime: '16:00',
+    endTime: '17:30',
+  });
+
+  // One-time session on Monday Jan 4, 2027 overlapping 17:00-18:00
+  const oneTimeOverlap = makeCalendarSession({
+    id: 'cand-1',
+    studentName: 'Dina',
+    sessionType: 'one-time',
+    date: '2027-01-04',
+    startTime: '17:00',
+    endTime: '18:00',
+  });
+
+  const conflict1 = findCalendarConflict(oneTimeOverlap, [recurringMon]);
+  assert.equal(conflict1.hasConflict, true);
+  assert.equal(conflict1.title, 'Schedule Conflict Detected!');
+  assert.ok(conflict1.message?.includes('Raka Pratama'));
+  assert.ok(conflict1.message?.includes('16:00 to 17:30'));
+
+  // Recurring session on Mondays starting next month overlapping existing one-time session
+  const futureOneTime = makeCalendarSession({
+    id: 'one-jan11',
+    studentName: 'Nadia Putri',
+    sessionType: 'one-time',
+    date: '2027-01-11', // Monday
+    startTime: '19:00',
+    endTime: '20:30',
+  });
+
+  const candidateRecurring = makeCalendarSession({
+    id: 'cand-rec',
+    studentName: 'Bima',
+    sessionType: 'recurring',
+    date: '2026-12-21', // Monday
+    daysOfWeek: ['Senin'],
+    intervalWeeks: 1,
+    startTime: '19:30',
+    endTime: '21:00',
+  });
+
+  const conflict2 = findCalendarConflict(candidateRecurring, [futureOneTime]);
+  assert.equal(conflict2.hasConflict, true);
+  assert.equal(conflict2.conflictingOccurrence?.date, '2027-01-11');
+
+  // Back-to-back allowed
+  const adjacent = makeCalendarSession({
+    id: 'cand-adj',
+    sessionType: 'one-time',
+    date: '2026-12-21',
+    startTime: '17:30',
+    endTime: '19:00',
+  });
+  assert.equal(findCalendarConflict(adjacent, [recurringMon]).hasConflict, false);
+});
+
+test('monthly statistics strictly count occurrences within the selected month and combine one-time + recurring', () => {
+  const sessions: CalendarSession[] = [
+    // Mondays in Dec 2026 starting Dec 21 -> Dec 21, Dec 28 (2 occurrences in Dec, more in Jan)
+    makeCalendarSession({
+      id: 'rec-dec21',
+      studentName: 'Raka',
+      institutionName: 'Bintang Pelajar',
+      sessionType: 'recurring',
+      date: '2026-12-21',
+      daysOfWeek: ['Senin'],
+      intervalWeeks: 1,
+      startTime: '16:00',
+      endTime: '17:30',
+      price: 150000,
+    }),
+    // One-time Dec 20
+    makeCalendarSession({
+      id: 'one-dec20',
+      studentName: 'Dina',
+      institutionName: 'Kumon',
+      sessionType: 'one-time',
+      date: '2026-12-20',
+      startTime: '10:00',
+      endTime: '12:00',
+      price: 200000,
+    }),
+    // One-time Jan 5 (should NOT be counted in December)
+    makeCalendarSession({
+      id: 'one-jan5',
+      studentName: 'Bima',
+      institutionName: 'Privat Mandiri',
+      sessionType: 'one-time',
+      date: '2027-01-05',
+      startTime: '14:00',
+      endTime: '15:00',
+      price: 120000,
+    }),
+    // Paused holiday session (excluded from active monthly stats)
+    makeCalendarSession({
+      id: 'paused-1',
+      studentName: 'Tono',
+      institutionName: 'Kumon',
+      sessionType: 'recurring',
+      date: '2026-12-01',
+      daysOfWeek: ['Selasa'],
+      isActive: false,
+      price: 100000,
     }),
   ];
 
-  // Different day -> no conflict
-  const differentDay = findScheduleConflict(
-    { day: 'Selasa', startTime: '15:00', endTime: '16:30' },
-    existing,
-  );
-  assert.equal(differentDay.hasConflict, false);
+  const decStats = computeMonthlyStats(sessions, 2026, 12);
+  assert.equal(decStats.totalSessions, 3); // Dec 20, Dec 21, Dec 28
+  assert.equal(decStats.oneTimeSessions, 1);
+  assert.equal(decStats.recurringOccurrences, 2);
+  assert.equal(decStats.totalMinutes, 90 * 2 + 120);
+  assert.equal(decStats.totalHoursLabel, '5 hrs');
+  assert.equal(decStats.activeStudents, 2);
+  assert.equal(decStats.activeInstitutions, 2);
+  assert.equal(decStats.monthlyIncome, 150000 * 2 + 200000);
+  assert.equal(decStats.pausedCount, 1);
 
-  // Adjacent on same day -> no conflict
-  const adjacent = findScheduleConflict(
-    { day: 'Senin', startTime: '16:30', endTime: '17:30' },
-    existing,
-  );
-  assert.equal(adjacent.hasConflict, false);
-
-  // Overlap on same day -> conflict!
-  const overlap = findScheduleConflict(
-    { day: 'Senin', startTime: '16:00', endTime: '17:00' },
-    existing,
-  );
-  assert.equal(overlap.hasConflict, true);
-  assert.equal(overlap.conflictingSession?.id, 'existing-1');
-  assert.equal(
-    overlap.message,
-    'Jadwal bentrok! Kamu sudah memiliki sesi mengajar dengan Raka Pratama pada hari dan waktu tersebut.',
-  );
-
-  // Exclude self when editing -> no conflict
-  const editSelf = findScheduleConflict(
-    { day: 'Senin', startTime: '15:00', endTime: '16:30' },
-    existing,
-    'existing-1',
-  );
-  assert.equal(editSelf.hasConflict, false);
-
-  // Inactive (non-aktif/libur) session does not block new schedule
-  const inactiveExisting = [makeSession({ id: 'paused-1', day: 'Senin', startTime: '15:00', endTime: '16:30', isActive: false })];
-  const withInactive = findScheduleConflict(
-    { day: 'Senin', startTime: '15:00', endTime: '16:30' },
-    inactiveExisting,
-  );
-  assert.equal(withInactive.hasConflict, false);
+  // In January 2027: Mondays Jan 4, 11, 18, 25 (4 recurring) + Jan 5 (1 one-time) = 5 sessions
+  const janStats = computeMonthlyStats(sessions, 2027, 1);
+  assert.equal(janStats.totalSessions, 5);
+  assert.equal(janStats.monthlyIncome, 150000 * 4 + 120000);
 });
 
-test('computeWeeklyStats aggregates active sessions, revenue, and tracks inactive count', () => {
-  const sessions = [
-    makeSession({ id: '1', studentName: 'Raka', institutionName: 'Bintang Pelajar', startTime: '15:00', endTime: '16:30', price: 150000, isActive: true }),
-    makeSession({ id: '2', studentName: 'Dina', institutionName: 'Kumon', day: 'Rabu', startTime: '10:00', endTime: '12:00', price: 200000, isActive: true }),
-    makeSession({ id: '3', studentName: 'Raka', institutionName: 'bintang pelajar', day: 'Jumat', startTime: '13:00', endTime: '14:00', isActive: true }),
-    makeSession({ id: '4', studentName: 'Tono', institutionName: 'Ruangguru', day: 'Sabtu', startTime: '09:00', endTime: '11:00', price: 175000, isActive: false }),
-  ];
+test('month grid starts Monday-first and institution colors sync & customize', () => {
+  const decGrid = buildMonthCalendarGrid(2026, 12);
+  // Dec 1, 2026 is Tuesday -> Monday Nov 30 is cell 0
+  assert.equal(decGrid[0].date, '2026-11-30');
+  assert.equal(decGrid[0].isCurrentMonth, false);
+  assert.equal(decGrid[1].date, '2026-12-01');
+  assert.equal(decGrid[1].isCurrentMonth, true);
+  assert.equal(decGrid[5].isWeekend, true); // Sat Dec 5
+  assert.equal(decGrid[6].isWeekend, true); // Sun Dec 6
 
-  const stats = computeWeeklyStats(sessions);
-  assert.equal(stats.totalSessions, 3);
-  assert.equal(stats.totalMinutes, 90 + 120 + 60);
-  assert.equal(stats.totalHoursLabel, '4,5 jam');
-  assert.equal(stats.uniqueStudents, 2);
-  assert.equal(stats.uniqueInstitutions, 2);
-  assert.equal(stats.inactiveSessions, 1);
-  assert.equal(stats.totalWeeklyRevenue, 350000);
-});
-
-test('price parsing, formatting, and validation handle valid and negative amounts', () => {
-  assert.equal(parsePriceInput('150.000'), 150000);
-  assert.equal(parsePriceInput(''), undefined);
-  assert.equal(formatRupiah(150000), 'Rp 150.000');
-
-  const negativeValidation = validateSessionInput({
-    studentName: 'Budi',
-    institutionName: 'Kumon',
-    day: 'Senin',
+  const s1 = createCalendarSessionFromDraft({
+    studentName: 'Sinta',
+    institutionName: 'Privat Mandiri',
+    sessionType: 'one-time',
+    date: '2026-12-22',
     startTime: '14:00',
-    endTime: '15:00',
-    price: -5000,
+    endTime: calculateEndTime('14:00', 90),
+    daysOfWeek: ['Selasa'],
+    intervalWeeks: 1,
+    hasEndDate: false,
+    price: parsePriceInput('150.000'),
   });
-  assert.equal(negativeValidation.valid, false);
-  assert.ok(negativeValidation.errors.price);
+  assert.equal(s1.endTime, '15:30');
+  assert.equal(formatRupiah(s1.price!), 'Rp 150.000');
 
-  const createdWithPrice = createSessionFromDraft({
-    studentName: 'Budi',
+  const profiles = syncInstitutionProfiles([s1], []);
+  assert.equal(profiles.length, 1);
+  assert.equal(profiles[0].colorPresetId, 'private-tutoring');
+  const resolved = resolveInstitutionColors('Privat Mandiri', profiles);
+  assert.equal(resolved.bgHex, '#E9DFF0');
+  assert.equal(resolved.textHex, '#68517B');
+
+  const invalidForm = validateSessionInput({
+    studentName: '',
     institutionName: 'Kumon',
-    day: 'Senin',
+    sessionType: 'recurring',
+    date: '2026-12-22',
     startTime: '14:00',
-    endTime: '15:00',
-    price: 125000,
+    endTime: '13:00',
+    daysOfWeek: [],
+    intervalWeeks: 1,
+    hasEndDate: true,
+    endDate: '2026-12-01',
+    price: -100,
   });
-  assert.equal(createdWithPrice.price, 125000);
-});
-
-test('institution color map assigns distinct colors consistently', () => {
-  const sessions = [
-    makeSession({ id: '1', institutionName: 'Bintang Pelajar' }),
-    makeSession({ id: '2', institutionName: 'Kumon' }),
-    makeSession({ id: '3', institutionName: 'bintang pelajar' }),
-  ];
-  const colorMap = buildInstitutionColorMap(sessions);
-  assert.equal(colorMap.size, 2);
-  const bpTheme = colorMap.get('bintang pelajar')?.theme.id;
-  const kumonTheme = colorMap.get('kumon')?.theme.id;
-  assert.ok(bpTheme);
-  assert.ok(kumonTheme);
-  assert.notEqual(bpTheme, kumonTheme);
-});
-
-test('timetable hour range focuses on scheduled hours without forced 08:00 start', () => {
-  // Afternoon/evening schedule starting at 14:00 -> starts at 14, ends at 21
-  const afternoonSessions = [
-    makeSession({ id: '1', day: 'Senin', startTime: '14:00', endTime: '15:30' }),
-    makeSession({ id: '2', day: 'Jumat', startTime: '18:30', endTime: '20:30' }),
-  ];
-  assert.deepEqual(computeTimetableHourRange(afternoonSessions), {
-    startHour: 14,
-    endHour: 21,
-  });
-
-  // Late evening session starting at 19:00 -> capped at 22:00 for downward padding
-  const lateSessions = [
-    makeSession({ id: '3', day: 'Rabu', startTime: '19:00', endTime: '21:00' }),
-  ];
-  assert.deepEqual(computeTimetableHourRange(lateSessions), {
-    startHour: 19,
-    endHour: 22,
-  });
-
-  // Session starting at 06:30 and ending at 22:00
-  const fullSessions = [
-    makeSession({ id: '1', day: 'Jumat', startTime: '19:00', endTime: '22:00' }),
-    makeSession({ id: '2', day: 'Senin', startTime: '06:30', endTime: '08:00' }),
-  ];
-  assert.deepEqual(computeTimetableHourRange(fullSessions), {
-    startHour: 6,
-    endHour: 22,
-  });
-
-  const sorted = sortSessionsChronologically(fullSessions);
-  assert.equal(sorted[0].day, 'Senin');
-  assert.equal(sorted[1].day, 'Jumat');
-
-  const created = createSessionFromDraft({
-    studentName: '  Sinta  ',
-    institutionName: '  Privat Mandiri ',
-    day: 'Sabtu',
-    startTime: '09:00',
-    endTime: '11:00',
-    notes: '  Persiapan UTBK ',
-  });
-  assert.equal(created.studentName, 'Sinta');
-  assert.equal(created.institutionName, 'Privat Mandiri');
-  assert.equal(created.durationMinutes, 120);
-  assert.equal(created.notes, 'Persiapan UTBK');
+  assert.equal(invalidForm.valid, false);
+  assert.ok(invalidForm.errors.studentName);
+  assert.ok(invalidForm.errors.endTime);
+  assert.ok(invalidForm.errors.daysOfWeek);
+  assert.ok(invalidForm.errors.endDate);
+  assert.ok(invalidForm.errors.price);
 });
