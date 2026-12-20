@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Play,
   Plus,
   Printer,
   Repeat,
@@ -278,7 +277,7 @@ export function CalendarDashboardView({
       <section aria-label="Header dan kontrol kalender" className="no-print space-y-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           {/* Mascot Avatar + Tutor Label + Month Title */}
-          <div className="flex min-w-0 items-center gap-4 md:flex-1">
+          <div className="flex shrink-0 items-center gap-4 md:flex-1">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E3F4FF] ring-4 ring-[#7BCBFF]/85 shadow-sm sm:h-24 sm:w-24">
               <img
                 src="/assets/aistudio/download__27__0ba75abb.jpeg"
@@ -288,13 +287,13 @@ export function CalendarDashboardView({
               />
             </div>
 
-            <div className="min-w-0 space-y-0.5">
-              <p className="text-sm font-extrabold text-[#229EF2] sm:text-base whitespace-nowrap truncate">
+            <div className="space-y-0.5">
+              <p className="text-sm font-extrabold text-[#229EF2] sm:text-base whitespace-nowrap">
                 {headerSubtitle}
               </p>
               <h1
                 data-testid="calendar-month-heading"
-                className="font-display text-2xl font-semibold tracking-tight text-[#233044] sm:text-4xl leading-tight whitespace-nowrap truncate"
+                className="font-display text-2xl font-semibold tracking-tight text-[#233044] sm:text-4xl leading-tight whitespace-nowrap"
               >
                 {formatMonthYearTitle(currentYear, currentMonth)}
               </h1>
@@ -368,15 +367,6 @@ export function CalendarDashboardView({
               <Printer className="h-3.5 w-3.5 text-[#229EF2]" aria-hidden="true" />
               <span>Cetak / PDF</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => onGoToAddSession(anchorDate)}
-              className="om-btn-primary hidden lg:inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-white transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:text-sm"
-            >
-              <Plus className="h-4 w-4 stroke-[2.75]" aria-hidden="true" />
-              <span>Tambah Sesi</span>
-            </button>
           </div>
         </div>
 
@@ -406,27 +396,17 @@ export function CalendarDashboardView({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           {/* Card 1: Vibrant Lime Green + Frog Mascot */}
           <div className="om-card-lime relative flex min-h-[136px] items-center justify-between overflow-hidden rounded-3xl p-5 text-white md:col-span-5">
-            <div className="relative z-10 flex flex-col items-start justify-between space-y-2.5">
-              <div>
-                <p className="text-sm font-extrabold text-white/95">Sesi Bulan Ini</p>
-                <p
-                  data-testid="stat-month-sessions"
-                  className="font-display mt-0.5 text-4xl font-semibold leading-none tabular-nums tracking-tight"
-                >
-                  {monthlyStats.totalSessions}
-                </p>
-                <p className="mt-1 text-xs font-bold text-white/90 tabular-nums">
-                  {monthlyStats.recurringOccurrences} rutin · {monthlyStats.oneTimeSessions} sekali
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onGoToAddSession(anchorDate)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#478D0A] shadow-sm transition-transform hover:scale-[1.03] active:scale-[0.98]"
+            <div className="relative z-10 flex flex-col items-start justify-center">
+              <p className="text-sm font-extrabold text-white/95">Sesi Bulan Ini</p>
+              <p
+                data-testid="stat-month-sessions"
+                className="font-display mt-0.5 text-4xl font-semibold leading-none tabular-nums tracking-tight"
               >
-                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-                <span>Tambah</span>
-              </button>
+                {monthlyStats.totalSessions}
+              </p>
+              <p className="mt-1 text-xs font-bold text-white/90 tabular-nums">
+                {monthlyStats.recurringOccurrences} rutin · {monthlyStats.oneTimeSessions} sekali
+              </p>
             </div>
             <img
               src={frogMascot}
@@ -442,43 +422,7 @@ export function CalendarDashboardView({
             />
           </div>
 
-          {/* Card 2: Periwinkle Purple + Giraffe Mascot (Total Pendapatan) */}
-          <div className="om-card-purple relative flex min-h-[136px] items-center justify-between overflow-hidden rounded-3xl p-5 text-white md:col-span-4">
-            <div className="relative z-10 flex flex-col items-start justify-between space-y-2.5">
-              <div>
-                <p className="text-sm font-extrabold text-white/95">Total Pendapatan</p>
-                <p
-                  data-testid="stat-month-income"
-                  className="font-display mt-0.5 text-2xl font-semibold leading-tight tabular-nums sm:text-3xl"
-                >
-                  {formatRupiah(monthlyStats.monthlyIncome)}
-                </p>
-                <p className="mt-1 text-xs font-bold text-white/90">dari sesi bulan ini</p>
-              </div>
-              <button
-                type="button"
-                onClick={onGoToManageSessions}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#5D4CD6] shadow-sm transition-transform hover:scale-[1.03] active:scale-[0.98]"
-              >
-                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-                <span>Kelola</span>
-              </button>
-            </div>
-            <img
-              src={giraffeMascot}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute -bottom-3 -right-2 h-36 w-36 object-cover sm:h-40 sm:w-40"
-              style={{
-                maskImage: 'radial-gradient(ellipse 86% 90% at 72% 72%, black 54%, transparent 96%)',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 86% 90% at 72% 72%, black 54%, transparent 96%)',
-              }}
-            />
-          </div>
-
-          {/* Card 3: Bright Sky Blue + Penguin Mascot (Jam / Siswa / Lembaga) */}
+          {/* Card 2: Bright Sky Blue + Penguin Mascot (Jam / Siswa / Lembaga) */}
           <div className="om-card-sky relative flex min-h-[136px] items-center justify-between overflow-hidden rounded-3xl p-5 text-white md:col-span-3">
             <div className="relative z-10 flex flex-col justify-between space-y-2">
               <div>
@@ -518,6 +462,32 @@ export function CalendarDashboardView({
                 maskImage: 'radial-gradient(ellipse 82% 86% at 62% 65%, black 52%, transparent 95%)',
                 WebkitMaskImage:
                   'radial-gradient(ellipse 82% 86% at 62% 65%, black 52%, transparent 95%)',
+              }}
+            />
+          </div>
+
+          {/* Card 3: Periwinkle Purple + Giraffe Mascot (Total Pendapatan) */}
+          <div className="om-card-purple relative flex min-h-[136px] items-center justify-between overflow-hidden rounded-3xl p-5 text-white md:col-span-4">
+            <div className="relative z-10 flex flex-col items-start justify-center">
+              <p className="text-sm font-extrabold text-white/95">Total Pendapatan</p>
+              <p
+                data-testid="stat-month-income"
+                className="font-display mt-0.5 text-2xl font-semibold leading-tight tabular-nums sm:text-3xl"
+              >
+                {formatRupiah(monthlyStats.monthlyIncome)}
+              </p>
+              <p className="mt-1 text-xs font-bold text-white/90">dari sesi bulan ini</p>
+            </div>
+            <img
+              src={giraffeMascot}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute -bottom-3 -right-2 h-36 w-36 object-cover sm:h-40 sm:w-40"
+              style={{
+                maskImage: 'radial-gradient(ellipse 86% 90% at 72% 72%, black 54%, transparent 96%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 86% 90% at 72% 72%, black 54%, transparent 96%)',
               }}
             />
           </div>

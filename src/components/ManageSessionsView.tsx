@@ -645,15 +645,6 @@ export function ManageSessionsView({
         <h1 className="font-display text-3xl font-semibold tracking-tight text-[#233044] sm:text-4xl text-balance">
           Kelola Jadwal
         </h1>
-
-        <button
-          type="button"
-          onClick={onGoToAdd}
-          className="inline-flex items-center gap-1.5 om-btn-primary rounded-full px-5 py-2.5 text-xs font-extrabold text-white transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:text-sm"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Tambah Sesi</span>
-        </button>
       </div>
 
       {/* Conflict Alert when re-activating a paused series */}
@@ -954,25 +945,42 @@ export function ManageSessionsView({
                             </span>
                             <span>Sesi Rutin</span>
                           </button>
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                              status === 'paused'
-                                ? 'bg-[#229EF2] text-white'
-                                : status === 'completed'
-                                  ? 'bg-[#64748B] text-white'
-                                  : 'bg-[#315C46] text-white'
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!session.isActive}
+                            aria-label={`Ubah status libur untuk ${session.studentName}`}
+                            data-testid={`toggle-holiday-card-${session.id}`}
+                            onClick={() => handleToggleRow(session)}
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+                              !session.isActive
+                                ? 'border-[#229EF2] bg-[#229EF2] text-white hover:bg-[#1486D6]'
+                                : 'border-[#DCE8F5] bg-[#F2F7FC] text-[#64748B] hover:border-[#229EF2] hover:text-[#233044]'
                             }`}
                           >
-                            {status === 'paused'
-                              ? 'Dijeda / Libur'
-                              : status === 'completed'
-                                ? 'Selesai'
-                                : 'Aktif'}
-                          </span>
+                            <span
+                              aria-hidden="true"
+                              className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
+                                !session.isActive ? 'bg-white/30' : 'bg-[#DCE8F5]'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-2.5 w-2.5 rounded-full bg-white transition-transform ${
+                                  !session.isActive ? 'translate-x-3' : 'translate-x-0.5'
+                                }`}
+                              />
+                            </span>
+                            <span>Libur</span>
+                          </button>
+                          {status === 'completed' && (
+                            <span className="rounded-md bg-[#64748B] px-2 py-0.5 text-xs font-bold text-white">
+                              Selesai
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-xs font-medium text-[#64748B]">
-                          Kategori / Catatan:{' '}
+                          Kategori:{' '}
                           <span className="font-semibold text-[#233044]">
                             {session.notes || (isRecurring ? 'Les Privat Rutin' : 'Sesi Tunggal')}
                           </span>
@@ -997,33 +1005,6 @@ export function ManageSessionsView({
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRow(session)}
-                          aria-label={
-                            session.isActive
-                              ? `Jeda ${session.studentName}`
-                              : `Aktifkan ${session.studentName}`
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-                            session.isActive
-                              ? 'border-[#DCE8F5] bg-white text-[#233044] hover:border-[#229EF2] hover:text-[#229EF2]'
-                              : 'border-[#315C46] bg-[#315C46] text-white hover:bg-[#264836]'
-                          }`}
-                        >
-                          {session.isActive ? (
-                            <>
-                              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Jeda</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Aktifkan</span>
-                            </>
-                          )}
                         </button>
 
                         <button
