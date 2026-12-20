@@ -116,46 +116,46 @@ export function SessionDetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-detail-title"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/50 p-4 backdrop-blur-[2px]"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#233044]/40 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl max-h-[90vh] overflow-y-auto"
+        className="om-card w-full max-w-lg rounded-3xl p-6 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#C8BBAA] pb-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#625C58]">
+        <div className="flex items-start justify-between gap-4 border-b border-[#E4EDF7] pb-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
               <span
                 style={{ backgroundColor: colors.swatchHex }}
-                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                className="h-3 w-3 rounded-full shrink-0"
                 aria-hidden="true"
               />
-              <span className="font-semibold text-[#292626]">{occurrence.institutionName}</span>
+              <span className="font-extrabold text-[#233044]">{occurrence.institutionName}</span>
               <span aria-hidden="true">·</span>
               {occurrence.occurrenceKind === 'extra' ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[#FAF0D2] border border-[#E0AD42] px-1.5 py-0.5 font-semibold text-[#6B4907]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5FF] px-2.5 py-0.5 font-extrabold text-[#1486D6]">
                   <CalendarPlus className="h-3 w-3" aria-hidden="true" />
                   Tanggal Tambahan
                 </span>
               ) : occurrence.occurrenceKind === 'moved' ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[#FAF0D2] border border-[#E0AD42] px-1.5 py-0.5 font-semibold text-[#6B4907]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5FF] px-2.5 py-0.5 font-extrabold text-[#1486D6]">
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
                   Dipindah
                 </span>
               ) : isRecurring ? (
-                <span className="inline-flex items-center gap-1 font-semibold text-[#315C46]">
+                <span className="inline-flex items-center gap-1 font-extrabold text-[#2B6A4E]">
                   <Repeat className="h-3 w-3" aria-hidden="true" />
                   Sesi Rutin
                 </span>
               ) : (
-                <span className="font-semibold text-[#8F2945]">Sesi Sekali</span>
+                <span className="font-extrabold text-[#229EF2]">Sesi Sekali</span>
               )}
             </div>
             <h2
               id="session-detail-title"
-              className="text-2xl font-bold tracking-tight text-[#292626]"
+              className="font-display text-2xl font-semibold tracking-tight text-[#233044]"
             >
               {occurrence.studentName}
             </h2>
@@ -165,7 +165,7 @@ export function SessionDetailModal({
             type="button"
             aria-label="Tutup detail sesi"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#625C58] transition-colors hover:bg-[#F7E2E7] hover:text-[#8F2945]"
+            className="rounded-full bg-[#F4F8FC] p-2 text-[#64748B] transition-colors hover:bg-[#E6F5FF] hover:text-[#229EF2]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -175,14 +175,14 @@ export function SessionDetailModal({
           <>
             <dl className="mt-4 space-y-3 text-sm">
               <div className="flex items-center justify-between gap-4">
-                <dt className="flex items-center gap-2 font-medium text-[#625C58]">
-                  <Calendar className="h-4 w-4 text-[#8F2945]" aria-hidden="true" />
+                <dt className="flex items-center gap-2 font-bold text-[#64748B]">
+                  <Calendar className="h-4 w-4 text-[#229EF2]" aria-hidden="true" />
                   <span>Tanggal</span>
                 </dt>
-                <dd className="text-right font-semibold text-[#292626] tabular-nums">
+                <dd className="text-right font-extrabold text-[#233044] tabular-nums">
                   {formatDisplayDate(occurrence.date)}
                   {occurrence.movedFromDate && (
-                    <span className="block text-xs font-medium text-[#625C58]">
+                    <span className="block text-xs font-semibold text-[#64748B]">
                       Dipindah dari {formatDisplayDate(occurrence.movedFromDate)}
                     </span>
                   )}
@@ -190,34 +190,34 @@ export function SessionDetailModal({
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="flex items-center gap-2 font-medium text-[#625C58]">
-                  <Clock className="h-4 w-4 text-[#315C46]" aria-hidden="true" />
-                  <span>Jam & Durasi</span>
+                <dt className="flex items-center gap-2 font-bold text-[#64748B]">
+                  <Clock className="h-4 w-4 text-[#74CF17]" aria-hidden="true" />
+                  <span>Jam &amp; Durasi</span>
                 </dt>
-                <dd className="font-semibold text-[#292626] tabular-nums">
+                <dd className="font-extrabold text-[#233044] tabular-nums">
                   {occurrence.startTime} – {occurrence.endTime} (
                   {formatDurationLabel(occurrence.durationMinutes)})
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="font-medium text-[#625C58]">Pola Jadwal</dt>
-                <dd className="text-right text-xs font-semibold text-[#315C46]">
+                <dt className="font-bold text-[#64748B]">Pola Jadwal</dt>
+                <dd className="text-right text-xs font-extrabold text-[#2B6A4E]">
                   {formatRecurrenceSummary(occurrence.sourceSession)}
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="font-medium text-[#625C58]">Tarif Mengajar</dt>
-                <dd className="font-bold text-[#8F2945] tabular-nums">
+                <dt className="font-bold text-[#64748B]">Tarif Mengajar</dt>
+                <dd className="font-display text-lg font-semibold text-[#F05E5B] tabular-nums">
                   {occurrence.price !== undefined ? formatRupiah(occurrence.price) : '—'}
                 </dd>
               </div>
 
               {occurrence.notes && (
-                <div className="border-t border-[#C8BBAA] pt-3">
-                  <dt className="text-xs font-medium text-[#625C58]">Catatan</dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-[#292626]">
+                <div className="rounded-2xl bg-[#F6F9FD] p-3.5">
+                  <dt className="text-xs font-extrabold text-[#64748B]">Catatan</dt>
+                  <dd className="mt-1 text-sm font-semibold leading-relaxed text-[#233044]">
                     {occurrence.notes}
                   </dd>
                 </div>
@@ -225,13 +225,13 @@ export function SessionDetailModal({
             </dl>
 
             {/* Actions */}
-            <div className="mt-6 space-y-2.5 border-t border-[#C8BBAA] pt-4">
+            <div className="mt-6 space-y-2.5 border-t border-[#E4EDF7] pt-4">
               {isRecurring ? (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => setMode('edit-single')}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] px-3.5 py-2 text-xs font-semibold text-[#292626] transition-colors hover:border-[#8F2945] hover:text-[#8F2945]"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#DCE8F5] bg-[#F4F9FF] px-4 py-2.5 text-xs font-extrabold text-[#233044] transition-colors hover:bg-[#E6F5FF] hover:text-[#229EF2]"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit / Pindah Tanggal Ini</span>
@@ -242,7 +242,7 @@ export function SessionDetailModal({
                       onClose();
                       onEditEntireSeries(occurrence.sessionId);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#8F2945] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#762038]"
+                    className="om-btn-primary inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit Seluruh Seri</span>
@@ -256,7 +256,7 @@ export function SessionDetailModal({
                       onClose();
                       onEditEntireSeries(occurrence.sessionId);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#762038]"
+                    className="om-btn-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-extrabold text-white"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit Sesi</span>
@@ -268,7 +268,7 @@ export function SessionDetailModal({
                 <button
                   type="button"
                   onClick={() => setMode('confirm-delete')}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#8F2945] transition-colors hover:bg-[#F7E2E7]"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-[#C9364C] transition-colors hover:bg-[#FFF0F3]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isRecurring ? 'Batalkan / Hapus...' : 'Hapus Sesi'}</span>
@@ -277,7 +277,7 @@ export function SessionDetailModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-1.5 text-xs font-semibold text-[#292626] hover:bg-[#F4EFE6]"
+                  className="rounded-full border border-[#DCE8F5] bg-white px-5 py-1.5 text-xs font-extrabold text-[#233044] hover:bg-[#F4F8FC]"
                 >
                   Tutup
                 </button>
@@ -288,16 +288,16 @@ export function SessionDetailModal({
 
         {mode === 'edit-single' && (
           <div className="mt-4 space-y-4">
-            <p className="text-xs text-[#625C58]">
+            <p className="text-xs font-semibold text-[#64748B]">
               Ubah tanggal (pindahkan) atau jam khusus untuk pertemuan{' '}
-              <strong className="text-[#292626]">{formatDisplayDate(occurrence.date)}</strong>.
+              <strong className="text-[#233044]">{formatDisplayDate(occurrence.date)}</strong>.
               Pola jadwal rutin lainnya tetap terjaga.
             </p>
 
             {singleError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[#C65D78] bg-[#F7E2E7] p-3 text-xs font-medium text-[#6E1B31]"
+                className="flex items-start gap-2 rounded-2xl border border-[#F5B0BC] bg-[#FFF0F3] p-3 text-xs font-bold text-[#942336]"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{singleError}</span>
@@ -305,7 +305,7 @@ export function SessionDetailModal({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-[#292626]">
+              <label className="block text-xs font-extrabold text-[#233044]">
                 Tanggal Pertemuan
               </label>
               <input
@@ -315,34 +315,34 @@ export function SessionDetailModal({
                   setSingleDate(e.target.value);
                   setSingleError(null);
                 }}
-                className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold tabular-nums text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-[#292626]">Nama Siswa</label>
+                <label className="block text-xs font-extrabold text-[#233044]">Nama Siswa</label>
                 <input
                   type="text"
                   value={singleStudent}
                   onChange={(e) => setSingleStudent(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#292626]">Lembaga</label>
+                <label className="block text-xs font-extrabold text-[#233044]">Lembaga</label>
                 <input
                   type="text"
                   value={singleInstitution}
                   onChange={(e) => setSingleInstitution(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#292626]">Jam Mulai</label>
+                <label className="block text-xs font-extrabold text-[#233044]">Jam Mulai</label>
                 <input
                   type="time"
                   value={singleStart}
@@ -352,11 +352,11 @@ export function SessionDetailModal({
                     if (dur >= 15) setSingleEnd(calculateEndTime(e.target.value, dur));
                     setSingleError(null);
                   }}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold tabular-nums text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#292626]">Jam Selesai</label>
+                <label className="block text-xs font-extrabold text-[#233044]">Jam Selesai</label>
                 <input
                   type="time"
                   value={singleEnd}
@@ -364,13 +364,13 @@ export function SessionDetailModal({
                     setSingleEnd(e.target.value);
                     setSingleError(null);
                   }}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold tabular-nums text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#292626]">
+              <label className="block text-xs font-extrabold text-[#233044]">
                 Tarif Mengajar (Rp, opsional)
               </label>
               <input
@@ -378,32 +378,32 @@ export function SessionDetailModal({
                 inputMode="numeric"
                 value={singlePrice}
                 onChange={(e) => setSinglePrice(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold tabular-nums text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#292626]">Catatan</label>
+              <label className="block text-xs font-extrabold text-[#233044]">Catatan</label>
               <textarea
                 rows={2}
                 value={singleNotes}
                 onChange={(e) => setSingleNotes(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-[#DCE8F5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm font-semibold text-[#233044] focus:border-[#229EF2] focus:bg-white focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#C8BBAA] pt-3">
+            <div className="flex items-center justify-end gap-2 border-t border-[#E4EDF7] pt-3">
               <button
                 type="button"
                 onClick={() => setMode('view')}
-                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-3.5 py-2 text-xs font-semibold text-[#292626]"
+                className="rounded-full border border-[#DCE8F5] bg-white px-4 py-2 text-xs font-extrabold text-[#233044]"
               >
                 Kembali
               </button>
               <button
                 type="button"
                 onClick={handleSaveSingle}
-                className="rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                className="om-btn-primary rounded-full px-5 py-2 text-xs font-extrabold text-white"
               >
                 {singleDate !== occurrence.date ? 'Pindahkan Tanggal Ini' : 'Simpan Tanggal Ini'}
               </button>
@@ -413,7 +413,7 @@ export function SessionDetailModal({
 
         {mode === 'confirm-delete' && (
           <div className="mt-4 space-y-4">
-            <p className="text-sm text-[#292626]">
+            <p className="text-sm font-semibold text-[#233044]">
               {isRecurring
                 ? `Pilih apakah ingin membatalkan atau menghapus sesi pada ${formatDisplayDate(occurrence.date)} saja, atau menghapus seluruh jadwal rutin untuk ${occurrence.studentName}.`
                 : `Apakah Anda yakin ingin menghapus sesi dengan ${occurrence.studentName} pada ${formatDisplayDate(occurrence.date)}?`}
@@ -428,7 +428,7 @@ export function SessionDetailModal({
                       onCancelSingleOccurrence(occurrence.sessionId, occurrence.date);
                       onClose();
                     }}
-                    className="w-full rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] px-4 py-2.5 text-left text-xs font-semibold text-[#292626] hover:border-[#8F2945] hover:text-[#8F2945]"
+                    className="w-full rounded-2xl border border-[#DCE8F5] bg-[#F4F9FF] px-4 py-3 text-left text-xs font-extrabold text-[#233044] hover:border-[#229EF2] hover:text-[#229EF2]"
                   >
                     Batalkan Tanggal Ini Saja (Dapat Dipulihkan di Kelola Jadwal)
                   </button>
@@ -438,7 +438,7 @@ export function SessionDetailModal({
                       onDeleteSingleOccurrence(occurrence.sessionId, occurrence.date);
                       onClose();
                     }}
-                    className="w-full rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-4 py-2.5 text-left text-xs font-semibold text-[#8F2945] hover:bg-[#f2d0d8]"
+                    className="w-full rounded-2xl border border-[#F5B0BC] bg-[#FFF0F3] px-4 py-3 text-left text-xs font-extrabold text-[#C9364C] hover:bg-[#FFE0E6]"
                   >
                     {isExtraOrMoved
                       ? 'Hapus Tanggal Tambahan/Pindahan Ini'
@@ -452,17 +452,17 @@ export function SessionDetailModal({
                   onDeleteEntireSeries(occurrence.sessionId);
                   onClose();
                 }}
-                className="w-full rounded-lg bg-[#8F2945] px-4 py-2.5 text-left text-xs font-semibold text-white hover:bg-[#762038]"
+                className="w-full rounded-2xl bg-[#C9364C] px-4 py-3 text-left text-xs font-extrabold text-white hover:bg-[#A8273B]"
               >
                 {isRecurring ? 'Hapus Seluruh Seri Rutin' : 'Ya, Hapus Sesi'}
               </button>
             </div>
 
-            <div className="flex justify-end border-t border-[#C8BBAA] pt-3">
+            <div className="flex justify-end border-t border-[#E4EDF7] pt-3">
               <button
                 type="button"
                 onClick={() => setMode('view')}
-                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-1.5 text-xs font-semibold text-[#292626]"
+                className="rounded-full border border-[#DCE8F5] bg-white px-5 py-2 text-xs font-extrabold text-[#233044]"
               >
                 Batal
               </button>

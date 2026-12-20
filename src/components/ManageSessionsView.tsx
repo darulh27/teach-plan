@@ -13,6 +13,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import giraffeMascot from '../assets/images/mascot_giraffe_routine_1797755735391.jpg';
+import penguinMascot from '../assets/images/mascot_penguin_study_1797755733067.jpg';
 import type { OccurrenceActionResult, ToggleActiveResult, ToggleRecurringResult } from '../App';
 import {
   CalendarSession,
@@ -47,7 +49,6 @@ import {
   toLocalTimeString,
   validateSessionInput,
 } from '../utils/scheduleLogic';
-import { BotanicalSprig } from './BotanicalMotifs';
 
 type ManageStatusFilter = 'all' | 'active' | 'paused' | 'completed';
 
@@ -431,10 +432,10 @@ export function ManageSessionsView({
         data-testid={`occurrence-item-${occ.date}`}
         className={`rounded-xl border p-3 transition-colors ${
           occ.isCancelled
-            ? 'border-[#C65D78] bg-[#F7E2E7]/65'
+            ? 'border-[#F5B0BC] bg-[#FFF0F3]/70'
             : isExtra || isMoved
-              ? 'border-[#E0AD42] bg-[#FAF0D2]/75'
-              : 'border-[#C8BBAA] bg-[#FFFDF8]'
+              ? 'border-[#7BCBFF] bg-[#EBF7FF]/80'
+              : 'border-[#DCE8F5] bg-[#FFFFFF]'
         }`}
       >
         {!isEditingThis ? (
@@ -443,22 +444,22 @@ export function ManageSessionsView({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`text-sm font-bold tabular-nums ${
-                    occ.isCancelled ? 'line-through text-[#8F2945]' : 'text-[#292626]'
+                    occ.isCancelled ? 'line-through text-[#C9364C]' : 'text-[#233044]'
                   }`}
                 >
                   {formatDisplayDate(occ.date)}
                 </span>
 
                 {occ.isCancelled ? (
-                  <span className="rounded bg-[#8F2945] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="rounded bg-[#C9364C] px-1.5 py-0.5 text-[11px] font-semibold text-white">
                     Dibatalkan
                   </span>
                 ) : isExtra ? (
-                  <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                  <span className="rounded border border-[#7BCBFF] bg-[#E6F5FF] px-1.5 py-0.5 text-[11px] font-bold text-[#0F5C96]">
                     Tanggal Tambahan
                   </span>
                 ) : isMoved ? (
-                  <span className="rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                  <span className="rounded border border-[#7BCBFF] bg-[#E6F5FF] px-1.5 py-0.5 text-[11px] font-bold text-[#0F5C96]">
                     Dipindah
                   </span>
                 ) : (
@@ -468,21 +469,21 @@ export function ManageSessionsView({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#625C58] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#64748B] tabular-nums">
                 <span
                   className={`font-semibold ${
-                    occ.isCancelled ? 'line-through text-[#8F2945]' : 'text-[#292626]'
+                    occ.isCancelled ? 'line-through text-[#229EF2]' : 'text-[#233044]'
                   }`}
                 >
                   {occ.startTime} – {occ.endTime} ({formatDurationLabel(occ.durationMinutes)})
                 </span>
                 {occ.movedFromDate && (
-                  <span className="font-medium text-[#6B4907]">
+                  <span className="font-medium text-[#0F5C96]">
                     Dari {formatDisplayDate(occ.movedFromDate)}
                   </span>
                 )}
                 {occ.notes && occ.notes !== session.notes && (
-                  <span className="text-[#625C58]">· {occ.notes}</span>
+                  <span className="text-[#64748B]">· {occ.notes}</span>
                 )}
               </div>
             </div>
@@ -502,7 +503,7 @@ export function ManageSessionsView({
                   <button
                     type="button"
                     onClick={() => openInlineOccEditor(occ)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-semibold text-[#292626] hover:border-[#8F2945] hover:text-[#8F2945]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8F5] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-semibold text-[#233044] hover:border-[#229EF2] hover:text-[#229EF2]"
                   >
                     <Pencil className="h-3 w-3" aria-hidden="true" />
                     <span>Edit / Pindah</span>
@@ -513,7 +514,7 @@ export function ManageSessionsView({
                       onCancelSingleOccurrence(session.id, occ.date);
                       setStatusNotice(`Pertemuan ${formatDisplayDate(occ.date)} dibatalkan.`);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-2.5 py-1.5 text-xs font-semibold text-[#8F2945] hover:bg-[#efd2d9]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#38B2FA] bg-[#E6F5FF] px-2.5 py-1.5 text-xs font-semibold text-[#229EF2] hover:bg-[#CFE5FD]"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                     <span>Batalkan</span>
@@ -528,7 +529,7 @@ export function ManageSessionsView({
                     onDeleteSingleOccurrence(session.id, occ.date);
                     setStatusNotice(`Tanggal ${formatDisplayDate(occ.date)} dihapus.`);
                   }}
-                  className="rounded-lg border border-[#C8BBAA] p-1.5 text-[#625C58] hover:border-[#8F2945] hover:text-[#8F2945]"
+                  className="rounded-lg border border-[#DCE8F5] p-1.5 text-[#64748B] hover:border-[#229EF2] hover:text-[#229EF2]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -538,7 +539,7 @@ export function ManageSessionsView({
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[#8F2945]">
+              <p className="text-xs font-bold text-[#229EF2]">
                 Edit / Pindah Pertemuan ({formatDisplayDate(occ.date)})
               </p>
               <button
@@ -547,7 +548,7 @@ export function ManageSessionsView({
                   setEditingOccKey(null);
                   setOccEditError(null);
                 }}
-                className="text-xs font-semibold text-[#625C58] hover:text-[#292626]"
+                className="text-xs font-semibold text-[#64748B] hover:text-[#233044]"
               >
                 Tutup
               </button>
@@ -556,7 +557,7 @@ export function ManageSessionsView({
             {occEditError && (
               <div
                 role="alert"
-                className="rounded-lg border border-[#C65D78] bg-[#F7E2E7] px-3 py-2 text-xs font-medium text-[#6E1B31]"
+                className="rounded-lg border border-[#38B2FA] bg-[#E6F5FF] px-3 py-2 text-xs font-medium text-[#124385]"
               >
                 {occEditError}
               </div>
@@ -564,7 +565,7 @@ export function ManageSessionsView({
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
               <div>
-                <label className="block text-[11px] font-medium text-[#292626]">Tanggal Baru</label>
+                <label className="block text-[11px] font-medium text-[#233044]">Tanggal Baru</label>
                 <input
                   type="date"
                   value={occEditDate}
@@ -572,11 +573,11 @@ export function ManageSessionsView({
                     setOccEditDate(e.target.value);
                     setOccEditError(null);
                   }}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#292626]">Jam Mulai</label>
+                <label className="block text-[11px] font-medium text-[#233044]">Jam Mulai</label>
                 <input
                   type="time"
                   value={occEditStart}
@@ -586,11 +587,11 @@ export function ManageSessionsView({
                     if (dur >= 15) setOccEditEnd(calculateEndTime(e.target.value, dur));
                     setOccEditError(null);
                   }}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#292626]">Jam Selesai</label>
+                <label className="block text-[11px] font-medium text-[#233044]">Jam Selesai</label>
                 <input
                   type="time"
                   value={occEditEnd}
@@ -598,17 +599,17 @@ export function ManageSessionsView({
                     setOccEditEnd(e.target.value);
                     setOccEditError(null);
                   }}
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#292626]">Catatan</label>
+                <label className="block text-[11px] font-medium text-[#233044]">Catatan</label>
                 <input
                   type="text"
                   value={occEditNotes}
                   onChange={(e) => setOccEditNotes(e.target.value)}
                   placeholder="Opsional"
-                  className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs text-[#233044] focus:border-[#229EF2] focus:outline-none"
                 />
               </div>
             </div>
@@ -620,14 +621,14 @@ export function ManageSessionsView({
                   setEditingOccKey(null);
                   setOccEditError(null);
                 }}
-                className="rounded-lg border border-[#C8BBAA] bg-white px-3 py-1.5 text-xs font-semibold text-[#292626]"
+                className="rounded-lg border border-[#DCE8F5] bg-white px-3 py-1.5 text-xs font-semibold text-[#233044]"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={() => handleSaveInlineOcc(session.id, occ)}
-                className="rounded-lg bg-[#8F2945] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#762038]"
+                className="rounded-lg bg-[#229EF2] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1486D6]"
               >
                 {occEditDate !== occ.date ? 'Pindahkan Tanggal Ini' : 'Simpan Pertemuan'}
               </button>
@@ -640,27 +641,15 @@ export function ManageSessionsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-[#8F2945]">
-              Manajemen jadwal & penyesuaian tanggal individual
-            </span>
-            <BotanicalSprig className="hidden h-5 w-12 sm:block" />
-          </div>
-          <h1 className="mt-0.5 text-3xl font-bold tracking-tight text-[#292626] sm:text-4xl text-balance">
-            Kelola Jadwal
-          </h1>
-          <p className="mt-1 text-sm text-[#625C58]">
-            Atur setiap jadwal siswa, tambah tanggal ekstra, pindahkan pertemuan rutin, atau
-            batalkan tanggal tertentu dengan mudah.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-[#233044] sm:text-4xl text-balance">
+          Kelola Jadwal
+        </h1>
 
         <button
           type="button"
           onClick={onGoToAdd}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] whitespace-nowrap shrink-0 sm:text-sm"
+          className="inline-flex items-center gap-1.5 om-btn-primary rounded-full px-5 py-2.5 text-xs font-extrabold text-white transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:text-sm"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Tambah Sesi</span>
@@ -672,16 +661,16 @@ export function ManageSessionsView({
         <div
           role="alert"
           data-testid="toggle-conflict-alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-4 text-[#292626]"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] p-4 text-[#233044]"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#8F2945] shrink-0" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#C9364C] shrink-0" aria-hidden="true" />
             <div className="space-y-1 text-sm">
-              <p className="font-bold text-[#8F2945]">
+              <p className="font-bold text-[#C9364C]">
                 Tidak dapat mengaktifkan {toggleConflictAlert.session.studentName}:{' '}
                 {toggleConflictAlert.conflict.title}
               </p>
-              <p className="text-xs font-medium text-[#292626]">
+              <p className="text-xs font-medium text-[#233044]">
                 {toggleConflictAlert.conflict.message}
               </p>
             </div>
@@ -690,7 +679,7 @@ export function ManageSessionsView({
             type="button"
             aria-label="Tutup peringatan bentrok"
             onClick={() => setToggleConflictAlert(null)}
-            className="rounded p-1 text-[#8F2945] hover:bg-[#efd2d9]"
+            className="rounded p-1 text-[#C9364C] hover:bg-[#FFE0E6]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -701,20 +690,20 @@ export function ManageSessionsView({
       {actionAlert && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-4 text-[#292626]"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] p-4 text-[#233044]"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#8F2945] shrink-0" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#C9364C] shrink-0" aria-hidden="true" />
             <div className="space-y-0.5 text-sm">
-              <p className="font-bold text-[#8F2945]">{actionAlert.title}</p>
-              <p className="text-xs font-medium text-[#292626]">{actionAlert.message}</p>
+              <p className="font-bold text-[#C9364C]">{actionAlert.title}</p>
+              <p className="text-xs font-medium text-[#233044]">{actionAlert.message}</p>
             </div>
           </div>
           <button
             type="button"
             aria-label="Tutup peringatan"
             onClick={() => setActionAlert(null)}
-            className="rounded p-1 text-[#8F2945] hover:bg-[#efd2d9]"
+            className="rounded p-1 text-[#C9364C] hover:bg-[#FFE0E6]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -742,15 +731,15 @@ export function ManageSessionsView({
       )}
 
       {sessions.length === 0 ? (
-        <section className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-14 text-center">
-          <p className="text-2xl font-bold text-[#292626]">Belum Ada Jadwal Tersimpan</p>
-          <p className="mt-1.5 text-sm text-[#625C58]">
+        <section className="om-card rounded-3xl px-6 py-14 text-center">
+          <p className="text-2xl font-bold text-[#233044]">Belum Ada Jadwal Tersimpan</p>
+          <p className="mt-1.5 text-sm text-[#64748B]">
             Tambahkan sesi mengajar satu kali atau rutin pertama Anda untuk dikelola di sini.
           </p>
           <button
             type="button"
             onClick={onGoToAdd}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8F2945] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#762038]"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#229EF2] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1486D6]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Tambah Sesi Pertama</span>
@@ -759,11 +748,11 @@ export function ManageSessionsView({
       ) : (
         <section className="space-y-4">
           {/* Search & Direct Button Filters (NO dropdowns) */}
-          <div className="space-y-3 rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-4 shadow-2xs">
+          <div className="space-y-3 om-card-soft rounded-3xl p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="relative flex-1 max-w-md">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#625C58]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                   aria-hidden="true"
                 />
                 <input
@@ -772,7 +761,7 @@ export function ManageSessionsView({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari siswa, lembaga, atau kategori/catatan..."
-                  className="w-full rounded-lg border border-[#C8BBAA] bg-white py-2 pl-9 pr-3.5 text-sm text-[#292626] placeholder:text-[#625C58] focus:border-[#8F2945] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DCE8F5] bg-white py-2 pl-9 pr-3.5 text-sm text-[#233044] placeholder:text-[#64748B] focus:border-[#229EF2] focus:outline-none"
                 />
               </div>
 
@@ -781,7 +770,7 @@ export function ManageSessionsView({
                 <div
                   role="group"
                   aria-label="Filter berdasarkan jenis sesi"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] p-1"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8F5] bg-[#F2F7FC] p-1"
                 >
                   {(
                     [
@@ -796,8 +785,8 @@ export function ManageSessionsView({
                       onClick={() => setTypeFilter(t.id)}
                       className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                         typeFilter === t.id
-                          ? 'bg-[#8F2945] text-white'
-                          : 'text-[#625C58] hover:text-[#292626]'
+                          ? 'bg-[#229EF2] text-white'
+                          : 'text-[#64748B] hover:text-[#233044]'
                       }`}
                     >
                       {t.label}
@@ -809,7 +798,7 @@ export function ManageSessionsView({
                 <div
                   role="group"
                   aria-label="Filter berdasarkan status"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#C8BBAA] bg-[#F4EFE6] p-1"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8F5] bg-[#F2F7FC] p-1"
                 >
                   {(
                     [
@@ -826,7 +815,7 @@ export function ManageSessionsView({
                       className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                         statusFilter === st.id
                           ? 'bg-[#315C46] text-white'
-                          : 'text-[#625C58] hover:text-[#292626]'
+                          : 'text-[#64748B] hover:text-[#233044]'
                       }`}
                     >
                       {st.label}
@@ -841,16 +830,16 @@ export function ManageSessionsView({
               <div
                 role="group"
                 aria-label="Filter berdasarkan lembaga"
-                className="flex flex-wrap items-center gap-1.5 border-t border-[#C8BBAA]/60 pt-3"
+                className="flex flex-wrap items-center gap-1.5 border-t border-[#DCE8F5]/60 pt-3"
               >
-                <span className="mr-1 text-xs font-medium text-[#625C58]">Lembaga:</span>
+                <span className="mr-1 text-xs font-medium text-[#64748B]">Lembaga:</span>
                 <button
                   type="button"
                   onClick={() => setInstitutionFilter('all')}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                     institutionFilter === 'all'
-                      ? 'border-[#8F2945] bg-[#8F2945] text-white'
-                      : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945]'
+                      ? 'border-[#229EF2] bg-[#229EF2] text-white'
+                      : 'border-[#DCE8F5] bg-white text-[#233044] hover:border-[#229EF2]'
                   }`}
                 >
                   Semua Lembaga
@@ -865,8 +854,8 @@ export function ManageSessionsView({
                       onClick={() => setInstitutionFilter(inst.key)}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                         active
-                          ? 'border-[#292626] bg-[#292626] text-white'
-                          : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945]'
+                          ? 'border-[#233044] bg-[#233044] text-white'
+                          : 'border-[#DCE8F5] bg-white text-[#233044] hover:border-[#229EF2]'
                       }`}
                     >
                       <span
@@ -885,7 +874,7 @@ export function ManageSessionsView({
           {/* Dedicated Schedule Cards */}
           <div className="space-y-4">
             {filteredSessions.length === 0 ? (
-              <div className="rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] px-6 py-12 text-center text-sm text-[#625C58]">
+              <div className="om-card rounded-3xl px-6 py-12 text-center text-sm text-[#64748B]">
                 Tidak ada sesi yang cocok dengan pencarian atau filter Anda.
               </div>
             ) : (
@@ -904,25 +893,33 @@ export function ManageSessionsView({
                   <article
                     key={session.id}
                     data-testid={`manage-session-card-${session.id}`}
-                    className={`rounded-2xl border bg-[#FFFDF8] p-5 shadow-2xs transition-colors ${
+                    className={`om-card rounded-3xl border p-5 transition-colors ${
                       !session.isActive
-                        ? 'border-[#C65D78]/70 bg-[#F4EFE6]/80'
-                        : 'border-[#C8BBAA]'
+                        ? 'border-[#38B2FA]/70 bg-[#F2F7FC]/80'
+                        : 'border-[#DCE8F5]'
                     }`}
                   >
                     {/* Card Header: Student, Institution, Category, Status */}
-                    <div className="flex flex-col gap-4 border-b border-[#C8BBAA]/70 pb-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-xl font-bold text-[#292626]">{session.studentName}</h2>
-                          <span
-                            style={{
-                              backgroundColor: colors.bgHex,
-                              color: colors.textHex,
-                              borderColor: colors.borderHex,
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold"
-                          >
+                    <div className="flex flex-col gap-4 border-b border-[#DCE8F5]/70 pb-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <img
+                          src={isRecurring ? giraffeMascot : penguinMascot}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-xs"
+                        />
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-xl font-semibold text-[#233044]">{session.studentName}</h2>
+                            <span
+                              style={{
+                                backgroundColor: colors.bgHex,
+                                color: colors.textHex,
+                                borderColor: colors.borderHex,
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-extrabold"
+                            >
                             <span
                               style={{ backgroundColor: colors.swatchHex }}
                               className="h-2 w-2 rounded-full shrink-0"
@@ -940,13 +937,13 @@ export function ManageSessionsView({
                             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
                               isRecurring
                                 ? 'border-[#315C46] bg-[#315C46] text-white hover:bg-[#264836]'
-                                : 'border-[#C8BBAA] bg-[#F4EFE6] text-[#625C58] hover:border-[#8F2945] hover:text-[#292626]'
+                                : 'border-[#DCE8F5] bg-[#F2F7FC] text-[#64748B] hover:border-[#229EF2] hover:text-[#233044]'
                             }`}
                           >
                             <span
                               aria-hidden="true"
                               className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
-                                isRecurring ? 'bg-white/30' : 'bg-[#C8BBAA]'
+                                isRecurring ? 'bg-white/30' : 'bg-[#DCE8F5]'
                               }`}
                             >
                               <span
@@ -960,9 +957,9 @@ export function ManageSessionsView({
                           <span
                             className={`rounded-md px-2 py-0.5 text-xs font-bold ${
                               status === 'paused'
-                                ? 'bg-[#8F2945] text-white'
+                                ? 'bg-[#229EF2] text-white'
                                 : status === 'completed'
-                                  ? 'bg-[#625C58] text-white'
+                                  ? 'bg-[#64748B] text-white'
                                   : 'bg-[#315C46] text-white'
                             }`}
                           >
@@ -974,19 +971,20 @@ export function ManageSessionsView({
                           </span>
                         </div>
 
-                        <p className="text-xs font-medium text-[#625C58]">
+                        <p className="text-xs font-medium text-[#64748B]">
                           Kategori / Catatan:{' '}
-                          <span className="font-semibold text-[#292626]">
+                          <span className="font-semibold text-[#233044]">
                             {session.notes || (isRecurring ? 'Les Privat Rutin' : 'Sesi Tunggal')}
                           </span>
                           {(extraCount > 0 || cancelledCount > 0) && (
-                            <span className="ml-2 font-semibold text-[#6B4907]">
+                            <span className="ml-2 font-semibold text-[#0F5C96]">
                               · {extraCount > 0 ? `${extraCount} tanggal tambahan/pindahan` : ''}
                               {extraCount > 0 && cancelledCount > 0 ? ', ' : ''}
                               {cancelledCount > 0 ? `${cancelledCount} dibatalkan` : ''}
                             </span>
                           )}
                         </p>
+                      </div>
                       </div>
 
                       {/* Visible Action Buttons (Zero Dropdowns) */}
@@ -995,7 +993,7 @@ export function ManageSessionsView({
                           type="button"
                           onClick={() => startEditing(session)}
                           aria-label={`Edit ${session.studentName}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                          className="inline-flex items-center gap-1.5 om-btn-primary rounded-full px-4 py-2 text-xs font-extrabold text-white"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
@@ -1011,7 +1009,7 @@ export function ManageSessionsView({
                           }
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                             session.isActive
-                              ? 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#8F2945] hover:text-[#8F2945]'
+                              ? 'border-[#DCE8F5] bg-white text-[#233044] hover:border-[#229EF2] hover:text-[#229EF2]'
                               : 'border-[#315C46] bg-[#315C46] text-white hover:bg-[#264836]'
                           }`}
                         >
@@ -1032,7 +1030,7 @@ export function ManageSessionsView({
                           type="button"
                           onClick={() => setDeletingSession(session)}
                           aria-label={`Hapus ${session.studentName}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#C65D78] bg-white px-3 py-2 text-xs font-semibold text-[#8F2945] hover:bg-[#F7E2E7]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5B0BC] bg-white px-3 py-2 text-xs font-semibold text-[#C9364C] hover:bg-[#FFF0F3]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Hapus</span>
@@ -1043,34 +1041,34 @@ export function ManageSessionsView({
                     {/* Structured Schedule Details Grid */}
                     <dl className="mt-4 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
                       <div>
-                        <dt className="font-medium text-[#625C58]">
+                        <dt className="font-medium text-[#64748B]">
                           {isRecurring ? 'Hari Mengajar Default' : 'Tanggal Sesi'}
                         </dt>
-                        <dd className="mt-1 font-semibold text-[#292626]">
+                        <dd className="mt-1 font-semibold text-[#233044]">
                           {isRecurring
                             ? session.daysOfWeek.map((d) => DAY_SHORT_ID[d]).join(', ')
                             : formatDisplayDate(session.date)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="font-medium text-[#625C58]">
+                        <dt className="font-medium text-[#64748B]">
                           {isRecurring ? 'Jam Mengajar Default' : 'Jam Mengajar'}
                         </dt>
-                        <dd className="mt-1 inline-flex items-center gap-1 font-semibold text-[#292626] tabular-nums">
+                        <dd className="mt-1 inline-flex items-center gap-1 font-semibold text-[#233044] tabular-nums">
                           <Clock className="h-3.5 w-3.5 text-[#315C46]" aria-hidden="true" />
                           {session.startTime} – {session.endTime} (
                           {formatDurationLabel(session.durationMinutes)})
                         </dd>
                       </div>
                       <div>
-                        <dt className="font-medium text-[#625C58]">Pola / Rentang</dt>
-                        <dd className="mt-1 font-semibold text-[#292626]">
+                        <dt className="font-medium text-[#64748B]">Pola / Rentang</dt>
+                        <dd className="mt-1 font-semibold text-[#233044]">
                           {formatRecurrenceSummary(session)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="font-medium text-[#625C58]">Tarif Mengajar</dt>
-                        <dd className="mt-1 font-bold text-[#8F2945] tabular-nums">
+                        <dt className="font-medium text-[#64748B]">Tarif Mengajar</dt>
+                        <dd className="mt-1 font-display text-base font-semibold text-[#F05E5B] tabular-nums">
                           {session.price !== undefined
                             ? `${formatRupiah(session.price)} / sesi`
                             : 'Tidak diatur'}
@@ -1091,15 +1089,15 @@ export function ManageSessionsView({
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-session-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/55 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#233044]/55 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-3xl rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between gap-4 border-b border-[#C8BBAA] pb-4">
+          <div className="w-full max-w-3xl om-card rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-4 border-b border-[#DCE8F5] pb-4">
               <div>
-                <p className="text-xs font-semibold text-[#8F2945]">
+                <p className="text-xs font-semibold text-[#229EF2]">
                   {editingSession.sessionType === 'recurring' ? 'Jadwal Rutin' : 'Sesi Sekali'}
                 </p>
-                <h2 id="edit-session-title" className="text-2xl font-bold text-[#292626]">
+                <h2 id="edit-session-title" className="text-2xl font-bold text-[#233044]">
                   Edit Jadwal: {editingSession.studentName}
                 </h2>
               </div>
@@ -1107,7 +1105,7 @@ export function ManageSessionsView({
                 type="button"
                 aria-label="Tutup modal edit"
                 onClick={() => setEditingSessionId(null)}
-                className="rounded-lg p-1.5 text-[#625C58] hover:bg-[#F7E2E7] hover:text-[#8F2945]"
+                className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#E6F5FF] hover:text-[#229EF2]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1117,19 +1115,19 @@ export function ManageSessionsView({
               {editConflict?.hasConflict && editConflict.conflictingOccurrence && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] p-3.5 text-xs text-[#292626]"
+                  className="rounded-xl border border-[#38B2FA] bg-[#E6F5FF] p-3.5 text-xs text-[#233044]"
                 >
-                  <p className="font-bold text-[#8F2945]">{editConflict.title}</p>
+                  <p className="font-bold text-[#229EF2]">{editConflict.title}</p>
                   <p className="mt-1 font-medium">{editConflict.message}</p>
                 </div>
               )}
 
               {/* Active / Pause & Sesi Rutin ON/OFF Toggles */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE8F5] bg-[#F2F7FC] px-4 py-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#292626]">Status Jadwal</p>
-                    <p className="text-[11px] text-[#625C58]">
+                    <p className="text-xs font-bold text-[#233044]">Status Jadwal</p>
+                    <p className="text-[11px] text-[#64748B]">
                       {editIsActive
                         ? 'Aktif — tampil di kalender.'
                         : 'Dijeda (Libur) — tidak tampil.'}
@@ -1144,7 +1142,7 @@ export function ManageSessionsView({
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors shrink-0 ${
                       editIsActive
                         ? 'bg-[#315C46] text-white hover:bg-[#264836]'
-                        : 'bg-[#8F2945] text-white hover:bg-[#762038]'
+                        : 'bg-[#229EF2] text-white hover:bg-[#1486D6]'
                     }`}
                   >
                     {editIsActive ? (
@@ -1165,12 +1163,12 @@ export function ManageSessionsView({
                   className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
                     editSessionType === 'recurring'
                       ? 'border-[#315C46] bg-[#E0ECE5]/55'
-                      : 'border-[#C8BBAA] bg-[#F4EFE6]'
+                      : 'border-[#DCE8F5] bg-[#F2F7FC]'
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#292626]">Sesi Rutin</p>
-                    <p className="text-[11px] text-[#625C58]">
+                    <p className="text-xs font-bold text-[#233044]">Sesi Rutin</p>
+                    <p className="text-[11px] text-[#64748B]">
                       {editSessionType === 'recurring'
                         ? 'Berulang otomatis sesuai pola.'
                         : 'Hanya berlangsung satu kali.'}
@@ -1196,7 +1194,7 @@ export function ManageSessionsView({
                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
                       editSessionType === 'recurring'
                         ? 'border-[#315C46] bg-[#315C46]'
-                        : 'border-[#C8BBAA] bg-[#D8CFC2]'
+                        : 'border-[#DCE8F5] bg-[#C9D7E8]'
                     }`}
                   >
                     <span
@@ -1210,13 +1208,13 @@ export function ManageSessionsView({
 
               {/* Section 1: Pengaturan Jadwal Default */}
               <div className="space-y-4">
-                <h3 className="text-base font-semibold text-[#292626]">
+                <h3 className="text-base font-semibold text-[#233044]">
                   Pengaturan Jadwal Default
                 </h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="edit-student" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-student" className="block text-xs font-medium text-[#233044]">
                       Nama Siswa *
                     </label>
                     <input
@@ -1224,10 +1222,10 @@ export function ManageSessionsView({
                       type="text"
                       value={editStudentName}
                       onChange={(e) => setEditStudentName(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                     {editErrors.studentName && (
-                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                      <p className="mt-1 text-xs font-medium text-[#229EF2]">
                         {editErrors.studentName}
                       </p>
                     )}
@@ -1236,7 +1234,7 @@ export function ManageSessionsView({
                   <div>
                     <label
                       htmlFor="edit-institution"
-                      className="block text-xs font-medium text-[#292626]"
+                      className="block text-xs font-medium text-[#233044]"
                     >
                       Nama Lembaga *
                     </label>
@@ -1245,10 +1243,10 @@ export function ManageSessionsView({
                       type="text"
                       value={editInstitutionName}
                       onChange={(e) => setEditInstitutionName(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                     {editErrors.institutionName && (
-                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                      <p className="mt-1 text-xs font-medium text-[#229EF2]">
                         {editErrors.institutionName}
                       </p>
                     )}
@@ -1257,7 +1255,7 @@ export function ManageSessionsView({
 
                 {editSessionType === 'recurring' && (
                   <div>
-                    <span className="block text-xs font-medium text-[#292626]">
+                    <span className="block text-xs font-medium text-[#233044]">
                       Hari Mengajar Default *
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-2">
@@ -1278,7 +1276,7 @@ export function ManageSessionsView({
                             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                               selected
                                 ? 'border-[#315C46] bg-[#315C46] text-white'
-                                : 'border-[#C8BBAA] bg-white text-[#292626] hover:border-[#315C46]'
+                                : 'border-[#DCE8F5] bg-white text-[#233044] hover:border-[#315C46]'
                             }`}
                           >
                             {DAY_SHORT_ID[d]}
@@ -1287,7 +1285,7 @@ export function ManageSessionsView({
                       })}
                     </div>
                     {editErrors.daysOfWeek && (
-                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                      <p className="mt-1 text-xs font-medium text-[#229EF2]">
                         {editErrors.daysOfWeek}
                       </p>
                     )}
@@ -1296,7 +1294,7 @@ export function ManageSessionsView({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="edit-date" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-date" className="block text-xs font-medium text-[#233044]">
                       {editSessionType === 'recurring' ? 'Tanggal Mulai Seri' : 'Tanggal Sesi'}
                     </label>
                     <input
@@ -1307,11 +1305,11 @@ export function ManageSessionsView({
                         setEditDate(e.target.value);
                         setEditConflict(null);
                       }}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="edit-start" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-start" className="block text-xs font-medium text-[#233044]">
                       {editSessionType === 'recurring' ? 'Jam Mulai Default' : 'Jam Mulai'}
                     </label>
                     <input
@@ -1325,11 +1323,11 @@ export function ManageSessionsView({
                           setEditEndTime(calculateEndTime(e.target.value, Number(editDurationPreset)));
                         }
                       }}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="edit-end" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-end" className="block text-xs font-medium text-[#233044]">
                       {editSessionType === 'recurring' ? 'Jam Selesai Default' : 'Jam Selesai'}
                     </label>
                     <input
@@ -1342,10 +1340,10 @@ export function ManageSessionsView({
                         const diff = calculateDurationMinutes(editStartTime, e.target.value);
                         setEditDurationPreset(diff > 0 ? detectDurationPreset(diff) : 'custom');
                       }}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                     {editErrors.endTime && (
-                      <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                      <p className="mt-1 text-xs font-medium text-[#229EF2]">
                         {editErrors.endTime}
                       </p>
                     )}
@@ -1355,7 +1353,7 @@ export function ManageSessionsView({
                 {editSessionType === 'recurring' && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="edit-interval" className="block text-xs font-medium text-[#292626]">
+                      <label htmlFor="edit-interval" className="block text-xs font-medium text-[#233044]">
                         Interval Pengulangan (Minggu)
                       </label>
                       <div className="mt-1 flex items-center gap-2">
@@ -1366,9 +1364,9 @@ export function ManageSessionsView({
                           max={12}
                           value={editIntervalWeeks}
                           onChange={(e) => setEditIntervalWeeks(Number(e.target.value) || 1)}
-                          className="w-24 rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                          className="w-24 rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                         />
-                        <span className="text-xs text-[#625C58]">
+                        <span className="text-xs text-[#64748B]">
                           {editIntervalWeeks <= 1
                             ? 'Setiap minggu'
                             : `Setiap ${editIntervalWeeks} minggu sekali`}
@@ -1377,7 +1375,7 @@ export function ManageSessionsView({
                     </div>
 
                     <div>
-                      <label htmlFor="edit-end-date" className="block text-xs font-medium text-[#292626]">
+                      <label htmlFor="edit-end-date" className="block text-xs font-medium text-[#233044]">
                         Tanggal Berakhir (opsional)
                       </label>
                       <div className="mt-1 flex items-center gap-2">
@@ -1389,7 +1387,7 @@ export function ManageSessionsView({
                             setEditHasEndDate(Boolean(e.target.value));
                             setEditEndDate(e.target.value);
                           }}
-                          className="w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                          className="w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                         />
                         {editHasEndDate && (
                           <button
@@ -1398,14 +1396,14 @@ export function ManageSessionsView({
                               setEditHasEndDate(false);
                               setEditEndDate('');
                             }}
-                            className="rounded-lg border border-[#C8BBAA] px-2.5 py-2 text-xs font-semibold text-[#625C58] hover:text-[#8F2945] whitespace-nowrap"
+                            className="rounded-lg border border-[#DCE8F5] px-2.5 py-2 text-xs font-semibold text-[#64748B] hover:text-[#229EF2] whitespace-nowrap"
                           >
                             Berlanjut
                           </button>
                         )}
                       </div>
                       {editErrors.endDate && (
-                        <p className="mt-1 text-xs font-medium text-[#8F2945]">
+                        <p className="mt-1 text-xs font-medium text-[#229EF2]">
                           {editErrors.endDate}
                         </p>
                       )}
@@ -1417,14 +1415,14 @@ export function ManageSessionsView({
                 {editSessionType === 'one-time' && (
                   <div
                     data-testid="nonrecurring-extra-dates-section"
-                    className="space-y-3 rounded-xl border border-[#C8BBAA] bg-[#F4EFE6]/70 p-4"
+                    className="space-y-3 rounded-xl border border-[#DCE8F5] bg-[#F2F7FC]/70 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm font-semibold text-[#292626]">
+                        <p className="text-sm font-semibold text-[#233044]">
                           Jadwal Tambahan
                         </p>
-                        <p className="text-xs text-[#625C58]">
+                        <p className="text-xs text-[#64748B]">
                           Tambahkan tanggal jadwal lain langsung untuk sesi non-rutin ini.
                         </p>
                       </div>
@@ -1437,7 +1435,7 @@ export function ManageSessionsView({
                           setModalExtraEnd(editEndTime);
                           setModalAdjError(null);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#E0AD42] px-3.5 py-2 text-xs font-bold text-[#292626] hover:bg-[#d19d32] shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#45B8FC] bg-[#E6F5FF] px-3.5 py-2 text-xs font-bold text-[#0F5C96] hover:bg-[#D2ECFF] shrink-0"
                       >
                         <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Tambah Jadwal</span>
@@ -1447,7 +1445,7 @@ export function ManageSessionsView({
                     {modalAdjError && (
                       <div
                         role="alert"
-                        className="rounded-xl border border-[#C65D78] bg-[#F7E2E7] px-3.5 py-2.5 text-xs font-medium text-[#6E1B31]"
+                        className="rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] px-3.5 py-2.5 text-xs font-medium text-[#942336]"
                       >
                         {modalAdjError}
                       </div>
@@ -1463,15 +1461,15 @@ export function ManageSessionsView({
                     )}
 
                     {modalExtraOpen && (
-                      <div className="rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/70 p-3.5 space-y-3">
-                        <p className="text-xs font-semibold text-[#292626]">
+                      <div className="rounded-xl border border-[#45B8FC] bg-[#EBF7FF]/70 p-3.5 space-y-3">
+                        <p className="text-xs font-semibold text-[#233044]">
                           Pilih tanggal jadwal tambahan (menyalin jam {editStartTime}–{editEndTime})
                         </p>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
                           <div>
                             <label
                               htmlFor="edit-extra-date"
-                              className="block text-[11px] font-medium text-[#292626]"
+                              className="block text-[11px] font-medium text-[#233044]"
                             >
                               Tanggal *
                             </label>
@@ -1483,13 +1481,13 @@ export function ManageSessionsView({
                                 setModalExtraDate(e.target.value);
                                 setModalAdjError(null);
                               }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                              className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044]"
                             />
                           </div>
                           <div>
                             <label
                               htmlFor="edit-extra-start"
-                              className="block text-[11px] font-medium text-[#292626]"
+                              className="block text-[11px] font-medium text-[#233044]"
                             >
                               Jam Mulai
                             </label>
@@ -1505,13 +1503,13 @@ export function ManageSessionsView({
                                 }
                                 setModalAdjError(null);
                               }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                              className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044]"
                             />
                           </div>
                           <div>
                             <label
                               htmlFor="edit-extra-end"
-                              className="block text-[11px] font-medium text-[#292626]"
+                              className="block text-[11px] font-medium text-[#233044]"
                             >
                               Jam Selesai
                             </label>
@@ -1523,7 +1521,7 @@ export function ManageSessionsView({
                                 setModalExtraEnd(e.target.value);
                                 setModalAdjError(null);
                               }}
-                              className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#292626]"
+                              className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#233044]"
                             />
                           </div>
                           <button
@@ -1611,7 +1609,7 @@ export function ManageSessionsView({
                                 `Jadwal ${formatDisplayDate(modalExtraDate)} (${modalExtraStart}–${modalExtraEnd}) ditambahkan.`,
                               );
                             }}
-                            className="rounded-lg bg-[#8F2945] px-3 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                            className="om-btn-primary rounded-full px-4 py-2 text-xs font-extrabold text-white"
                           >
                             Tambahkan
                           </button>
@@ -1636,16 +1634,16 @@ export function ManageSessionsView({
                         {pendingDraftExtras.map((draftExtra) => (
                           <div
                             key={draftExtra.date}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-[#E0AD42] bg-[#FAF0D2]/75 px-3 py-2.5 text-xs"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[#45B8FC] bg-[#EBF7FF]/75 px-3 py-2.5 text-xs"
                           >
                             <div>
-                              <span className="font-bold text-[#292626]">
+                              <span className="font-bold text-[#233044]">
                                 {formatDisplayDate(draftExtra.date)}
                               </span>
-                              <span className="ml-2 rounded bg-[#E0AD42] px-1.5 py-0.5 text-[11px] font-bold text-[#292626]">
+                              <span className="ml-2 rounded border border-[#7BCBFF] bg-[#E6F5FF] px-1.5 py-0.5 text-[11px] font-bold text-[#0F5C96]">
                                 Jadwal Tambahan
                               </span>
-                              <p className="mt-0.5 font-semibold text-[#625C58] tabular-nums">
+                              <p className="mt-0.5 font-semibold text-[#64748B] tabular-nums">
                                 {draftExtra.startTime} – {draftExtra.endTime} (
                                 {formatDurationLabel(draftExtra.durationMinutes)})
                               </p>
@@ -1658,7 +1656,7 @@ export function ManageSessionsView({
                                   prev.filter((d) => d.date !== draftExtra.date),
                                 )
                               }
-                              className="rounded-lg border border-[#C8BBAA] bg-white p-1.5 text-[#625C58] hover:border-[#8F2945] hover:text-[#8F2945]"
+                              className="rounded-lg border border-[#DCE8F5] bg-white p-1.5 text-[#64748B] hover:border-[#229EF2] hover:text-[#229EF2]"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1671,7 +1669,7 @@ export function ManageSessionsView({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="edit-price" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-price" className="block text-xs font-medium text-[#233044]">
                       Tarif Mengajar (Rp, opsional)
                     </label>
                     <input
@@ -1681,15 +1679,15 @@ export function ManageSessionsView({
                       value={editPriceInput}
                       onChange={(e) => setEditPriceInput(e.target.value)}
                       placeholder="150000"
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm tabular-nums text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm tabular-nums text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                     {editErrors.price && (
-                      <p className="mt-1 text-xs font-medium text-[#8F2945]">{editErrors.price}</p>
+                      <p className="mt-1 text-xs font-medium text-[#229EF2]">{editErrors.price}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="edit-notes" className="block text-xs font-medium text-[#292626]">
+                    <label htmlFor="edit-notes" className="block text-xs font-medium text-[#233044]">
                       Catatan (opsional)
                     </label>
                     <input
@@ -1697,23 +1695,23 @@ export function ManageSessionsView({
                       type="text"
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#C8BBAA] bg-white px-3 py-2 text-sm text-[#292626] focus:border-[#8F2945] focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#DCE8F5] bg-white px-3 py-2 text-sm text-[#233044] focus:border-[#229EF2] focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#C8BBAA] pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-[#DCE8F5] pt-4">
                 <button
                   type="button"
                   onClick={() => setEditingSessionId(null)}
-                  className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#292626] hover:bg-[#F4EFE6]"
+                  className="rounded-lg border border-[#DCE8F5] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#233044] hover:bg-[#F2F7FC]"
                 >
                   Tutup
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#8F2945] px-5 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                  className="rounded-lg bg-[#229EF2] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1486D6]"
                 >
                   Simpan Perubahan
                 </button>
@@ -1729,22 +1727,22 @@ export function ManageSessionsView({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-session-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#292626]/55 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#233044]/55 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#C8BBAA] bg-[#FFFDF8] p-6 shadow-xl">
-            <h2 id="delete-session-title" className="text-xl font-bold text-[#292626]">
+          <div className="w-full max-w-sm om-card rounded-3xl p-6">
+            <h2 id="delete-session-title" className="font-display text-xl font-semibold text-[#233044]">
               Hapus {deletingSession.sessionType === 'recurring' ? 'Seri Rutin?' : 'Sesi?'}
             </h2>
-            <p className="mt-2 text-sm text-[#625C58]">
+            <p className="mt-2 text-sm text-[#64748B]">
               Jadwal ini akan dihapus secara permanen untuk{' '}
-              <strong className="text-[#292626]">{deletingSession.studentName}</strong> (
+              <strong className="text-[#233044]">{deletingSession.studentName}</strong> (
               {deletingSession.institutionName}).
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletingSession(null)}
-                className="rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#292626]"
+                className="rounded-lg border border-[#DCE8F5] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#233044]"
               >
                 Batal
               </button>
@@ -1757,7 +1755,7 @@ export function ManageSessionsView({
                   setDeletingSession(null);
                   setStatusNotice(`Jadwal ${name} dihapus.`);
                 }}
-                className="rounded-lg bg-[#8F2945] px-4 py-2 text-xs font-semibold text-white hover:bg-[#762038]"
+                className="rounded-lg bg-[#C9364C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A8273B]"
               >
                 Ya, Hapus
               </button>

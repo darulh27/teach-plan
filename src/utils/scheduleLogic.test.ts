@@ -313,8 +313,8 @@ test('month grid starts Monday-first and institution colors sync & customize', (
   assert.equal(profiles.length, 1);
   assert.equal(profiles[0].colorPresetId, 'private-tutoring');
   const resolved = resolveInstitutionColors('Privat Mandiri', profiles);
-  assert.equal(resolved.bgHex, '#EDE2F4');
-  assert.equal(resolved.textHex, '#4B2B63');
+  assert.equal(resolved.bgHex, '#F3EAFF');
+  assert.equal(resolved.textHex, '#511C88');
 
   const invalidForm = validateSessionInput({
     studentName: '',

@@ -1,31 +1,79 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-ivory: #F4EFE6;
-  --color-cream: #FFFDF8;
-  --color-burgundy: #8F2945;
-  --color-strong-rose: #C65D78;
-  --color-forest: #315C46;
-  --color-mustard: #E0AD42;
-  --color-ink: #292626;
-  --color-muted-ink: #625C58;
-  --color-taupe: #C8BBAA;
+  --font-display: "Fredoka", "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+
+  --color-om-canvas: #F6F9FD;
+  --color-om-surface: #FFFFFF;
+  --color-om-ink: #233044;
+  --color-om-muted: #64748B;
+  --color-om-border: #E4EDF7;
+
+  --color-om-lime: #7CD61D;
+  --color-om-lime-deep: #4A8E0B;
+  --color-om-purple: #7B6BF5;
+  --color-om-purple-deep: #5D4CD6;
+  --color-om-sky: #229EF2;
+  --color-om-sky-hover: #1486D6;
+  --color-om-pink: #FF99B4;
+  --color-om-coral: #F05E5B;
+
+  --color-routine-green: #2B6A4E;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    font-weight: 400;
-    background-color: #F4EFE6;
-    color: #292626;
+    font-weight: 600;
+    background-color: #F6F9FD;
+    background-image:
+      radial-gradient(540px circle at 92% 4%, rgba(56, 178, 250, 0.14), transparent 62%),
+      radial-gradient(520px circle at 4% 96%, rgba(124, 214, 29, 0.16), transparent 58%),
+      radial-gradient(480px circle at 96% 92%, rgba(255, 198, 70, 0.16), transparent 56%),
+      radial-gradient(420px circle at 10% 10%, rgba(255, 153, 180, 0.10), transparent 60%);
+    background-attachment: fixed;
+    color: #233044;
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-sans);
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
     font-style: normal;
   }
+}
+
+.om-card {
+  background-color: #FFFFFF;
+  box-shadow: 0 10px 30px -12px rgba(35, 48, 68, 0.10), 0 2px 6px -2px rgba(35, 48, 68, 0.04);
+}
+
+.om-card-soft {
+  background-color: #FFFFFF;
+  box-shadow: 0 6px 20px -10px rgba(35, 48, 68, 0.08);
+}
+
+.om-btn-primary {
+  background: linear-gradient(135deg, #32AEFA 0%, #1B95EA 100%);
+  box-shadow: 0 8px 18px -6px rgba(27, 149, 234, 0.45);
+}
+
+.om-btn-primary:hover {
+  background: linear-gradient(135deg, #24A3F5 0%, #1283D4 100%);
+}
+
+.om-card-lime {
+  background: linear-gradient(135deg, #74CF17 0%, #8CE12D 100%);
+  box-shadow: 0 14px 28px -12px rgba(116, 207, 23, 0.50);
+}
+
+.om-card-purple {
+  background: linear-gradient(135deg, #7666F4 0%, #9383FC 100%);
+  box-shadow: 0 14px 28px -12px rgba(118, 102, 244, 0.48);
+}
+
+.om-card-sky {
+  background: linear-gradient(135deg, #28A7F7 0%, #52C2FF 100%);
+  box-shadow: 0 14px 28px -12px rgba(40, 167, 247, 0.48);
 }
 
 .tabular-nums {
@@ -34,6 +82,27 @@
 
 .text-balance {
   text-wrap: balance;
+}
+
+@keyframes puppy-swing {
+  0%, 100% {
+    transform: rotate(-4.5deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+}
+
+.animate-puppy-swing {
+  transform-origin: 50% 15%;
+  animation: puppy-swing 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-puppy-swing {
+    animation: none;
+  }
 }
 
 @page {

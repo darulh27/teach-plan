@@ -191,6 +191,15 @@ export interface MonthlyStats {
 }
 
 export type InstitutionColorPresetId =
+  | 'palette-red'
+  | 'palette-orange'
+  | 'palette-yellow'
+  | 'palette-green'
+  | 'palette-light-blue'
+  | 'palette-blue'
+  | 'palette-pink'
+  | 'palette-purple'
+  | 'palette-black'
   | 'institution-a'
   | 'institution-b'
   | 'institution-c'

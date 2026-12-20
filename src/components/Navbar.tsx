@@ -30,24 +30,24 @@ export function Navbar({
   ];
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#C8BBAA] bg-[#FFFDF8]/95 backdrop-blur-sm">
+    <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md shadow-[0_4px_20px_-8px_rgba(35,48,68,0.10)]">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:gap-8 lg:px-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Friendly Rounded Brand Wordmark */}
         <button
           type="button"
           onClick={() => onNavigate('my-calendar')}
-          className="flex items-center gap-2.5 text-left text-lg font-bold tracking-tight text-[#292626] transition-colors hover:text-[#8F2945] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:text-xl"
+          className="flex items-center gap-2.5 text-left font-display text-lg font-semibold tracking-tight text-[#233044] transition-colors hover:text-[#229EF2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#229EF2] whitespace-nowrap shrink-0 sm:text-xl"
         >
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C65D78] bg-[#F7E2E7] text-[#8F2945]"
+            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#E8F6FF] text-[#229EF2] shadow-[inset_0_-2px_0_rgba(34,158,242,0.18)]"
           >
-            <Calendar className="h-4 w-4" />
+            <Calendar className="h-4 w-4 stroke-[2.5]" />
           </span>
-          <span>My Teaching Calendar</span>
+          <span>Lentera Kelas App</span>
         </button>
 
-        {/* Zone 2: Clean single-line text navigation links */}
+        {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
             const isActive = activeView === item.id;
@@ -57,22 +57,26 @@ export function Navbar({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative py-1.5 text-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8F2945] ${
+                className={`relative py-2 text-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#229EF2] ${
                   isActive
-                    ? 'font-bold text-[#8F2945]'
-                    : 'font-semibold text-[#625C58] hover:text-[#292626]'
+                    ? 'font-extrabold text-[#1C98EB]'
+                    : 'font-bold text-[#64748B] hover:text-[#233044]'
                 }`}
               >
                 <span>{item.label}</span>
                 {item.count !== undefined && (
-                  <span className="ml-1.5 text-xs font-medium tabular-nums text-[#625C58]">
+                  <span
+                    className={`ml-1 text-xs font-bold tabular-nums ${
+                      isActive ? 'text-[#1C98EB]' : 'text-[#94A3B8]'
+                    }`}
+                  >
                     ({item.count})
                   </span>
                 )}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[14px] h-[2.5px] bg-[#8F2945]"
+                    className="absolute inset-x-1 -bottom-[12px] h-[3.5px] rounded-full bg-[#229EF2]"
                   />
                 )}
               </button>
@@ -80,24 +84,24 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Zone 3: Single primary CTA */}
+        {/* Zone 3: Single Primary Pill Action */}
         <div className="flex items-center shrink-0">
           {activeView === 'add-session' ? (
             <button
               type="button"
               onClick={() => onNavigate('my-calendar')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C8BBAA] bg-[#FFFDF8] px-3.5 py-2 text-xs font-semibold text-[#292626] transition-colors hover:border-[#8F2945] hover:bg-[#F7E2E7] hover:text-[#8F2945] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE8F5] bg-[#F4F8FC] px-4 py-2 text-xs font-extrabold text-[#233044] transition-colors hover:bg-[#E8F6FF] hover:text-[#1486D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#229EF2] whitespace-nowrap shrink-0 sm:text-sm"
             >
-              <Calendar className="h-4 w-4 text-[#8F2945]" aria-hidden="true" />
+              <Calendar className="h-4 w-4 text-[#229EF2]" aria-hidden="true" />
               <span>Lihat Kalender</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onNavigate('add-session')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F2945] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#762038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F2945] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
+              className="om-btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-white transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#229EF2] whitespace-nowrap shrink-0 sm:px-5 sm:text-sm"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4 stroke-[2.75]" aria-hidden="true" />
               <span>Tambah Sesi</span>
             </button>
           )}
@@ -107,7 +111,7 @@ export function Navbar({
       {/* Compact mobile navigation strip */}
       <nav
         aria-label="Navigasi seluler"
-        className="grid md:hidden grid-cols-4 border-t border-[#C8BBAA] bg-[#FFFDF8]"
+        className="grid md:hidden grid-cols-4 border-t border-[#E8F0F8] bg-white"
       >
         {navItems.map((item) => {
           const isActive = activeView === item.id;
@@ -117,10 +121,10 @@ export function Navbar({
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center justify-center gap-1 px-1 py-2.5 text-[11px] whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex items-center justify-center gap-1 px-1 py-2.5 text-[11px] whitespace-nowrap border-b-[3px] transition-colors ${
                 isActive
-                  ? 'border-[#8F2945] text-[#8F2945] font-bold'
-                  : 'border-transparent text-[#625C58] font-medium'
+                  ? 'border-[#229EF2] text-[#1C98EB] font-extrabold'
+                  : 'border-transparent text-[#64748B] font-bold'
               }`}
             >
               <span className="truncate">{item.label}</span>

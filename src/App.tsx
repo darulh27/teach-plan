@@ -376,7 +376,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F4EFE6] text-[#292626] print:min-h-0 print:bg-white">
+    <div className="min-h-screen bg-transparent text-[#233044] print:min-h-0 print:bg-white">
       <Navbar
         activeView={activeView}
         onNavigate={(view) => {
