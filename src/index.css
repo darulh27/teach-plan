@@ -106,19 +106,34 @@
 }
 
 @page {
-  size: landscape;
-  margin: 10mm;
+  size: A4 landscape;
+  margin: 8mm;
 }
 
 @media print {
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   html,
   body {
     background: #ffffff !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  /* Keep desktop full-width proportions when exporting/printing PDF */
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }

@@ -496,9 +496,9 @@ export function CalendarDashboardView({
 
       {/* ==================== MONTH VIEW ==================== */}
       {viewMode === 'month' && (
-        <section aria-label="Kalender mengajar bulanan" className="space-y-4">
+        <section aria-label="Kalender mengajar bulanan" className="space-y-4 print:space-y-2.5">
           {/* Print header */}
-          <div className="hidden print:flex items-baseline justify-between border-b border-[#E4EDF7] pb-2 mb-2">
+          <div className="hidden print:flex items-baseline justify-between border-b border-[#E4EDF7] pb-2 mb-1">
             <div>
               <h2 className="font-display text-2xl font-semibold text-[#233044]">
                 Lentera Kelas App — {formatMonthYearTitle(currentYear, currentMonth)}
@@ -541,7 +541,9 @@ export function CalendarDashboardView({
                   <div
                     key={cell.date}
                     data-testid={`calendar-cell-${cell.date}`}
-                    className={`group relative flex min-h-[76px] md:min-h-[132px] flex-col border-r border-[#E4EDF7] p-1.5 transition-colors last:border-r-0 sm:p-2 ${
+                    className={`group relative flex min-h-[76px] md:min-h-[132px] ${
+                      monthGrid.length > 35 ? 'print:min-h-[90px]' : 'print:min-h-[106px]'
+                    } flex-col border-r border-[#E4EDF7] p-1.5 print:p-1.5 transition-colors last:border-r-0 sm:p-2 ${
                       !isLastRow ? 'border-b border-[#E4EDF7]' : ''
                     } ${
                       !cell.isCurrentMonth
@@ -588,15 +590,15 @@ export function CalendarDashboardView({
                             onChangeAnchorDate(cell.date);
                             setSelectedDayModalDate(cell.date);
                           }}
-                          className="hidden md:inline text-[11px] font-bold tabular-nums text-[#64748B] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#229EF2]"
+                          className="hidden md:inline print:hidden text-[11px] font-bold tabular-nums text-[#64748B] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#229EF2]"
                         >
                           {dayOccs.length} sesi
                         </button>
                       )}
                     </div>
 
-                    {/* Desktop Event Cards inside Cell */}
-                    <div className="mt-1.5 hidden md:flex flex-col gap-1.5">
+                    {/* Desktop & Print Event Cards inside Cell */}
+                    <div className="mt-1.5 hidden md:flex print:flex flex-col gap-1.5 print:gap-1">
                       {visibleOccs.map((occ) => {
                         const colors = resolveInstitutionColors(occ.institutionName, institutions);
                         const isSpecial =
@@ -665,9 +667,9 @@ export function CalendarDashboardView({
                       )}
                     </div>
 
-                    {/* Mobile Compact Event Dots */}
+                    {/* Mobile Compact Event Dots (never shown in print/PDF) */}
                     {dayOccs.length > 0 && (
-                      <div className="mt-auto flex flex-wrap items-center gap-1 pt-1 md:hidden">
+                      <div className="mt-auto flex flex-wrap items-center gap-1 pt-1 md:hidden print:hidden">
                         {dayOccs.slice(0, 4).map((occ) => {
                           const colors = resolveInstitutionColors(occ.institutionName, institutions);
                           const isSpecial =
@@ -696,8 +698,8 @@ export function CalendarDashboardView({
             </div>
           </div>
 
-          {/* Mobile Selected Day Agenda Panel */}
-          <div className="om-card md:hidden rounded-3xl p-4 space-y-3">
+          {/* Mobile Selected Day Agenda Panel (never shown in print/PDF) */}
+          <div className="om-card md:hidden print:hidden rounded-3xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 border-b border-[#E4EDF7] pb-2.5">
               <div>
                 <p className="text-xs font-bold text-[#64748B]">Tanggal Dipilih</p>
@@ -762,7 +764,7 @@ export function CalendarDashboardView({
 
           {/* Institution & Indicator Legend Footer */}
           {institutions.length > 0 && (
-            <div className="om-card-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3 text-xs">
+            <div className="om-card-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3 text-xs print:rounded-xl print:border print:border-[#E4EDF7] print:px-4 print:py-2 print:shadow-none">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 <span className="font-extrabold text-[#64748B]">Lembaga:</span>
                 {institutions.map((inst) => {
