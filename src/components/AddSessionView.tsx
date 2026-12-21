@@ -1,6 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   CalendarPlus,
   CheckCircle2,
@@ -41,6 +40,7 @@ import {
   validateSessionInput,
 } from '../utils/scheduleLogic';
 import { BotanicalDivider } from './BotanicalMotifs';
+import { ConflictModal } from './ConflictModal';
 
 const TUTOR_MOTIVATIONAL_QUOTES: string[] = [
   'Ngajar itu ibarat nyiram tanaman—yang penting rutin, bukan langsung banjir PR.',
@@ -301,36 +301,6 @@ export function AddSessionView({
           className="om-card rounded-3xl p-5 sm:p-7 lg:col-span-8"
         >
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            {/* Conflict Warning Banner */}
-            {conflictAlert?.hasConflict && conflictAlert.conflictingOccurrence && (
-              <div
-                role="alert"
-                data-testid="conflict-alert"
-                className="rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] p-4 text-[#233044]"
-              >
-                <div className="flex items-start gap-3">
-                  <AlertTriangle
-                    className="mt-0.5 h-5 w-5 text-[#C9364C] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <p className="text-base font-bold text-[#C9364C]">{conflictAlert.title}</p>
-                    <p className="text-sm font-semibold text-[#233044]">{conflictAlert.message}</p>
-                    <div className="rounded-lg border border-[#F5B0BC]/60 bg-white px-3.5 py-2 text-xs text-[#233044]">
-                      <span className="font-bold text-[#C9364C]">Lembaga Bentrok:</span>{' '}
-                      {conflictAlert.conflictingOccurrence.institutionName} ·{' '}
-                      {conflictAlert.conflictingOccurrence.sessionType === 'recurring'
-                        ? 'Seri Rutin'
-                        : 'Sesi Sekali'}
-                    </div>
-                    <p className="text-xs text-[#64748B]">
-                      Sesuaikan tanggal, hari, atau rentang jam sebelum menyimpan sesi ini.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Success Banner */}
             {lastSavedSession && (
               <div
@@ -697,9 +667,7 @@ export function AddSessionView({
                             sessions,
                           );
                           if (conflict.hasConflict) {
-                            setExtraError(
-                              conflict.message ?? 'Jadwal bentrok pada tanggal tersebut.',
-                            );
+                            setConflictAlert(conflict);
                             return;
                           }
 
@@ -1092,6 +1060,20 @@ export function AddSessionView({
           </div>
         </aside>
       </div>
+
+      {conflictAlert?.hasConflict && conflictAlert.conflictingOccurrence && (
+        <ConflictModal
+          conflict={conflictAlert}
+          attemptedContext={
+            studentName.trim()
+              ? `Jadwal untuk ${studentName.trim()} belum dapat disimpan.`
+              : 'Jadwal baru belum dapat disimpan.'
+          }
+          primaryLabel="Kembali ke Form"
+          onClose={() => setConflictAlert(null)}
+          testId="conflict-alert-modal"
+        />
+      )}
     </div>
   );
 }

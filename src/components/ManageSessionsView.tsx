@@ -49,6 +49,7 @@ import {
   toLocalTimeString,
   validateSessionInput,
 } from '../utils/scheduleLogic';
+import { ConflictModal } from './ConflictModal';
 
 type ManageStatusFilter = 'all' | 'active' | 'paused' | 'completed';
 
@@ -266,8 +267,8 @@ export function ManageSessionsView({
     if (result.ok) {
       setStatusNotice(
         result.nextIsActive
-          ? `${session.studentName} diaktifkan kembali.`
-          : `${session.studentName} dijeda (Libur / Nonaktif).`,
+          ? `${session.studentName} masuk (sesi aktif di kalender).`
+          : `${session.studentName} libur (tidak tampil di kalender).`,
       );
     }
   };
@@ -647,60 +648,6 @@ export function ManageSessionsView({
         </h1>
       </div>
 
-      {/* Conflict Alert when re-activating a paused series */}
-      {toggleConflictAlert && toggleConflictAlert.conflict.conflictingOccurrence && (
-        <div
-          role="alert"
-          data-testid="toggle-conflict-alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] p-4 text-[#233044]"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#C9364C] shrink-0" aria-hidden="true" />
-            <div className="space-y-1 text-sm">
-              <p className="font-bold text-[#C9364C]">
-                Tidak dapat mengaktifkan {toggleConflictAlert.session.studentName}:{' '}
-                {toggleConflictAlert.conflict.title}
-              </p>
-              <p className="text-xs font-medium text-[#233044]">
-                {toggleConflictAlert.conflict.message}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Tutup peringatan bentrok"
-            onClick={() => setToggleConflictAlert(null)}
-            className="rounded p-1 text-[#C9364C] hover:bg-[#FFE0E6]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {/* Action Error Alert (e.g. restore conflict) */}
-      {actionAlert && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[#F5B0BC] bg-[#FFF0F3] p-4 text-[#233044]"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-[#C9364C] shrink-0" aria-hidden="true" />
-            <div className="space-y-0.5 text-sm">
-              <p className="font-bold text-[#C9364C]">{actionAlert.title}</p>
-              <p className="text-xs font-medium text-[#233044]">{actionAlert.message}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Tutup peringatan"
-            onClick={() => setActionAlert(null)}
-            className="rounded p-1 text-[#C9364C] hover:bg-[#FFE0E6]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
       {statusNotice && (
         <div
           role="status"
@@ -948,12 +895,16 @@ export function ManageSessionsView({
                           <button
                             type="button"
                             role="switch"
-                            aria-checked={!session.isActive}
-                            aria-label={`Ubah status libur untuk ${session.studentName}`}
+                            aria-checked={session.isActive}
+                            aria-label={
+                              session.isActive
+                                ? `Status ${session.studentName}: Masuk (klik untuk Libur)`
+                                : `Status ${session.studentName}: Libur (klik untuk Masuk)`
+                            }
                             data-testid={`toggle-holiday-card-${session.id}`}
                             onClick={() => handleToggleRow(session)}
                             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
-                              !session.isActive
+                              session.isActive
                                 ? 'border-[#229EF2] bg-[#229EF2] text-white hover:bg-[#1486D6]'
                                 : 'border-[#DCE8F5] bg-[#F2F7FC] text-[#64748B] hover:border-[#229EF2] hover:text-[#233044]'
                             }`}
@@ -961,16 +912,16 @@ export function ManageSessionsView({
                             <span
                               aria-hidden="true"
                               className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
-                                !session.isActive ? 'bg-white/30' : 'bg-[#DCE8F5]'
+                                session.isActive ? 'bg-white/30' : 'bg-[#DCE8F5]'
                               }`}
                             >
                               <span
                                 className={`inline-block h-2.5 w-2.5 rounded-full bg-white transition-transform ${
-                                  !session.isActive ? 'translate-x-3' : 'translate-x-0.5'
+                                  session.isActive ? 'translate-x-3' : 'translate-x-0.5'
                                 }`}
                               />
                             </span>
-                            <span>Libur</span>
+                            <span>{session.isActive ? 'Masuk' : 'Libur'}</span>
                           </button>
                           {status === 'completed' && (
                             <span className="rounded-md bg-[#64748B] px-2 py-0.5 text-xs font-bold text-white">
@@ -1093,16 +1044,6 @@ export function ManageSessionsView({
             </div>
 
             <form onSubmit={handleSaveEdit} noValidate className="mt-5 space-y-6">
-              {editConflict?.hasConflict && editConflict.conflictingOccurrence && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-[#38B2FA] bg-[#E6F5FF] p-3.5 text-xs text-[#233044]"
-                >
-                  <p className="font-bold text-[#229EF2]">{editConflict.title}</p>
-                  <p className="mt-1 font-medium">{editConflict.message}</p>
-                </div>
-              )}
-
               {/* Active / Pause & Sesi Rutin ON/OFF Toggles */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE8F5] bg-[#F2F7FC] px-4 py-3">
@@ -1739,6 +1680,80 @@ export function ManageSessionsView({
                 className="rounded-lg bg-[#C9364C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A8273B]"
               >
                 Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toggleConflictAlert?.conflict.conflictingOccurrence && (
+        <ConflictModal
+          conflict={toggleConflictAlert.conflict}
+          attemptedContext={`Jadwal ${toggleConflictAlert.session.studentName} belum dapat diaktifkan karena bertabrakan dengan jadwal aktif lain.`}
+          primaryLabel="Kembali ke Daftar"
+          onClose={() => setToggleConflictAlert(null)}
+          testId="toggle-conflict-modal"
+        />
+      )}
+
+      {editConflict?.hasConflict && editConflict.conflictingOccurrence && (
+        <ConflictModal
+          conflict={editConflict}
+          attemptedContext={
+            editStudentName.trim()
+              ? `Perubahan jadwal ${editStudentName.trim()} belum dapat disimpan.`
+              : 'Perubahan jadwal belum dapat disimpan.'
+          }
+          primaryLabel="Kembali ke Form"
+          onClose={() => setEditConflict(null)}
+          testId="edit-conflict-modal"
+        />
+      )}
+
+      {actionAlert && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="action-alert-modal-title"
+          className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#233044]/45 p-4 backdrop-blur-[2px]"
+          onClick={() => setActionAlert(null)}
+        >
+          <div
+            className="om-card w-full max-w-md rounded-3xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF0F3] text-[#C9364C]">
+                  <AlertTriangle className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-extrabold text-[#C9364C]">Jadwal Bentrok Terdeteksi</p>
+                  <h2
+                    id="action-alert-modal-title"
+                    className="font-display text-xl font-semibold text-[#233044]"
+                  >
+                    {actionAlert.title}
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup peringatan"
+                onClick={() => setActionAlert(null)}
+                className="rounded-full p-1.5 text-[#64748B] hover:bg-[#F2F7FC] hover:text-[#233044]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="text-sm font-semibold text-[#233044]">{actionAlert.message}</p>
+            <div className="flex justify-end gap-2 border-t border-[#E4EDF7] pt-3">
+              <button
+                type="button"
+                onClick={() => setActionAlert(null)}
+                className="om-btn-primary rounded-full px-5 py-2.5 text-xs font-extrabold text-white"
+              >
+                Tutup
               </button>
             </div>
           </div>
