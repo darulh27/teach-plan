@@ -1579,3 +1579,271 @@ export function migrateLegacySessionsToCalendar(
     };
   });
 }
+
+// ==================== INSTITUTION EDIT & DELETE HELPERS ====================
+
+export type DeleteInstitutionStrategy =
+  | { mode: 'empty' }
+  | { mode: 'delete-all' }
+  | { mode: 'reassign'; targetName: string };
+
+export interface InstitutionEditResult {
+  ok: boolean;
+  error?: string;
+  institutions: InstitutionProfile[];
+  sessions: CalendarSession[];
+}
+
+export interface InstitutionDeleteResult {
+  ok: boolean;
+  error?: string;
+  institutions: InstitutionProfile[];
+  sessions: CalendarSession[];
+  affectedCount: number;
+  targetName?: string;
+}
+
+function replaceInstitutionInSession(
+  session: CalendarSession,
+  matchKey: string,
+  nextName: string,
+): CalendarSession {
+  let changed = false;
+  let institutionName = session.institutionName;
+  if (normalizeInstitutionKey(session.institutionName) === matchKey) {
+    institutionName = nextName;
+    changed = true;
+  }
+
+  let overrides = session.overrides;
+  if (session.overrides) {
+    let ovChanged = false;
+    const nextOverrides: typeof session.overrides = {};
+    for (const [date, ov] of Object.entries(session.overrides)) {
+      if (ov.institutionName && normalizeInstitutionKey(ov.institutionName) === matchKey) {
+        nextOverrides[date] = { ...ov, institutionName: nextName };
+        ovChanged = true;
+      } else {
+        nextOverrides[date] = ov;
+      }
+    }
+    if (ovChanged) {
+      overrides = nextOverrides;
+      changed = true;
+    }
+  }
+
+  let extraDates = session.extraDates;
+  if (session.extraDates && session.extraDates.length > 0) {
+    let exChanged = false;
+    const nextExtras = session.extraDates.map((extra) => {
+      if (extra.institutionName && normalizeInstitutionKey(extra.institutionName) === matchKey) {
+        exChanged = true;
+        return { ...extra, institutionName: nextName };
+      }
+      return extra;
+    });
+    if (exChanged) {
+      extraDates = nextExtras;
+      changed = true;
+    }
+  }
+
+  if (!changed) return session;
+  return { ...session, institutionName, overrides, extraDates };
+}
+
+export function editInstitutionAndSyncSessions(
+  originalKey: string,
+  updated: InstitutionProfile,
+  institutions: InstitutionProfile[],
+  sessions: CalendarSession[],
+): InstitutionEditResult {
+  const trimmedName = updated.name.trim();
+  if (!trimmedName) {
+    return {
+      ok: false,
+      error: 'Nama lembaga wajib diisi.',
+      institutions,
+      sessions,
+    };
+  }
+
+  const nextKey = normalizeInstitutionKey(trimmedName);
+  const exists = institutions.some((p) => p.key === originalKey);
+  if (!exists) {
+    return {
+      ok: false,
+      error: 'Lembaga tidak ditemukan.',
+      institutions,
+      sessions,
+    };
+  }
+
+  if (nextKey !== originalKey && institutions.some((p) => p.key === nextKey)) {
+    return {
+      ok: false,
+      error: `Lembaga "${trimmedName}" sudah ada. Gunakan nama lain.`,
+      institutions,
+      sessions,
+    };
+  }
+
+  const cleanedNotes = updated.notes?.trim() ? updated.notes.trim() : undefined;
+  const nextProfile: InstitutionProfile = {
+    ...updated,
+    key: nextKey,
+    name: trimmedName,
+    notes: cleanedNotes,
+    customBgHex: updated.customBgHex || undefined,
+    customTextHex: updated.customBgHex ? updated.customTextHex || undefined : undefined,
+  };
+
+  const nextInstitutions = institutions
+    .map((p) => (p.key === originalKey ? nextProfile : p))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const nextSessions = sessions.map((s) =>
+    replaceInstitutionInSession(s, originalKey, trimmedName),
+  );
+
+  return {
+    ok: true,
+    institutions: nextInstitutions,
+    sessions: nextSessions,
+  };
+}
+
+export function deleteInstitutionWithStrategy(
+  targetKey: string,
+  strategy: DeleteInstitutionStrategy,
+  institutions: InstitutionProfile[],
+  sessions: CalendarSession[],
+): InstitutionDeleteResult {
+  const target = institutions.find((p) => p.key === targetKey);
+  if (!target) {
+    return {
+      ok: false,
+      error: 'Lembaga tidak ditemukan.',
+      institutions,
+      sessions,
+      affectedCount: 0,
+    };
+  }
+
+  const affectedSessions = sessions.filter(
+    (s) => normalizeInstitutionKey(s.institutionName) === targetKey,
+  );
+  const affectedCount = affectedSessions.length;
+  const remainingInstitutions = institutions.filter((p) => p.key !== targetKey);
+
+  if (strategy.mode === 'empty') {
+    if (affectedCount > 0) {
+      return {
+        ok: false,
+        error: `Lembaga "${target.name}" masih memiliki ${affectedCount} jadwal tersimpan.`,
+        institutions,
+        sessions,
+        affectedCount,
+      };
+    }
+    return {
+      ok: true,
+      institutions: remainingInstitutions,
+      sessions,
+      affectedCount: 0,
+    };
+  }
+
+  if (strategy.mode === 'delete-all') {
+    const nextSessions = sessions.filter(
+      (s) => normalizeInstitutionKey(s.institutionName) !== targetKey,
+    );
+    // Also clean any dangling override/extra references pointing to the deleted institution
+    const cleanedSessions = nextSessions.map((s) => {
+      let changed = false;
+      let overrides = s.overrides;
+      if (s.overrides) {
+        let ovChanged = false;
+        const nextOverrides: typeof s.overrides = {};
+        for (const [date, ov] of Object.entries(s.overrides)) {
+          if (ov.institutionName && normalizeInstitutionKey(ov.institutionName) === targetKey) {
+            const { institutionName: _removed, ...rest } = ov;
+            nextOverrides[date] = rest;
+            ovChanged = true;
+          } else {
+            nextOverrides[date] = ov;
+          }
+        }
+        if (ovChanged) {
+          overrides = nextOverrides;
+          changed = true;
+        }
+      }
+      let extraDates = s.extraDates;
+      if (s.extraDates && s.extraDates.length > 0) {
+        let exChanged = false;
+        const nextExtras = s.extraDates.map((ex) => {
+          if (ex.institutionName && normalizeInstitutionKey(ex.institutionName) === targetKey) {
+            const { institutionName: _removed, ...rest } = ex;
+            exChanged = true;
+            return rest;
+          }
+          return ex;
+        });
+        if (exChanged) {
+          extraDates = nextExtras;
+          changed = true;
+        }
+      }
+      return changed ? { ...s, overrides, extraDates } : s;
+    });
+
+    return {
+      ok: true,
+      institutions: remainingInstitutions,
+      sessions: cleanedSessions,
+      affectedCount,
+    };
+  }
+
+  // strategy.mode === 'reassign'
+  const rawTarget = strategy.targetName.trim();
+  if (!rawTarget) {
+    return {
+      ok: false,
+      error: 'Pilih atau tulis nama lembaga tujuan.',
+      institutions,
+      sessions,
+      affectedCount,
+    };
+  }
+
+  const destKey = normalizeInstitutionKey(rawTarget);
+  if (destKey === targetKey) {
+    return {
+      ok: false,
+      error: 'Pilih lembaga tujuan yang berbeda dari lembaga yang dihapus.',
+      institutions,
+      sessions,
+      affectedCount,
+    };
+  }
+
+  const existingDest = remainingInstitutions.find((p) => p.key === destKey);
+  const resolvedDestName = existingDest ? existingDest.name : rawTarget;
+
+  const nextSessions = sessions.map((s) =>
+    replaceInstitutionInSession(s, targetKey, resolvedDestName),
+  );
+  const nextInstitutions = syncInstitutionProfiles(nextSessions, remainingInstitutions);
+
+  return {
+    ok: true,
+    institutions: nextInstitutions,
+    sessions: nextSessions,
+    affectedCount,
+    targetName: resolvedDestName,
+  };
+}
+

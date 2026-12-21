@@ -10,6 +10,8 @@ import {
   checkOccurrenceDateConflict,
   computeMonthlyStats,
   createCalendarSessionFromDraft,
+  deleteInstitutionWithStrategy,
+  editInstitutionAndSyncSessions,
   excludeSingleOccurrence,
   expandSessionsInRange,
   findCalendarConflict,
@@ -42,6 +44,7 @@ function makeCalendarSession(overrides: Partial<CalendarSession> = {}): Calendar
     endDate: overrides.endDate,
     excludedDates: overrides.excludedDates,
     overrides: overrides.overrides,
+    extraDates: overrides.extraDates,
     price: overrides.price,
     notes: overrides.notes,
     isActive: overrides.isActive ?? true,
@@ -497,6 +500,175 @@ test('non-recurring sessions support adding, detecting conflicts on, moving, and
   assert.deepEqual(
     afterMoveAndDelete.map((o) => `${o.date}:${o.startTime}`),
     ['2026-12-23:16:00', '2026-12-30:15:00'],
+  );
+});
+
+test('editInstitutionAndSyncSessions renames profile, syncs sessions/overrides/extraDates, and validates empty or duplicate names', () => {
+  const institutions = [
+    { key: 'asshofi', name: 'Asshofi', colorPresetId: 'palette-light-blue' as const, notes: 'Lama' },
+    { key: 'mandiri', name: 'Mandiri', colorPresetId: 'palette-green' as const },
+  ];
+  const sessions: CalendarSession[] = [
+    makeCalendarSession({
+      id: 's-asshofi',
+      studentName: 'Hanan',
+      institutionName: 'Asshofi',
+      overrides: {
+        '2026-12-24': { institutionName: 'asshofi', startTime: '20:00' },
+      },
+      extraDates: [
+        {
+          date: '2026-12-29',
+          startTime: '18:00',
+          endTime: '19:30',
+          durationMinutes: 90,
+          institutionName: 'Asshofi',
+          kind: 'extra',
+        },
+      ],
+    }),
+    makeCalendarSession({
+      id: 's-mandiri',
+      studentName: 'Raka',
+      institutionName: 'Mandiri',
+    }),
+  ];
+
+  // Empty name rejected
+  const emptyRes = editInstitutionAndSyncSessions(
+    'asshofi',
+    { ...institutions[0], name: '   ' },
+    institutions,
+    sessions,
+  );
+  assert.equal(emptyRes.ok, false);
+  assert.ok(emptyRes.error);
+
+  // Duplicate name rejected
+  const dupRes = editInstitutionAndSyncSessions(
+    'asshofi',
+    { ...institutions[0], name: 'MANDIRI' },
+    institutions,
+    sessions,
+  );
+  assert.equal(dupRes.ok, false);
+  assert.ok(dupRes.error);
+
+  // Valid rename + color + notes update
+  const okRes = editInstitutionAndSyncSessions(
+    'asshofi',
+    {
+      key: 'asshofi',
+      name: 'Les Cerdas',
+      colorPresetId: 'palette-orange',
+      customBgHex: '#FFE8CC',
+      customTextHex: '#9A3412',
+      notes: 'Koordinator Bu Rina',
+    },
+    institutions,
+    sessions,
+  );
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.institutions.some((i) => i.key === 'asshofi'), false);
+  const renamed = okRes.institutions.find((i) => i.key === 'les cerdas');
+  assert.ok(renamed);
+  assert.equal(renamed.name, 'Les Cerdas');
+  assert.equal(renamed.customBgHex, '#FFE8CC');
+  assert.equal(renamed.customTextHex, '#9A3412');
+  assert.equal(renamed.notes, 'Koordinator Bu Rina');
+
+  const updatedSession = okRes.sessions.find((s) => s.id === 's-asshofi')!;
+  assert.equal(updatedSession.institutionName, 'Les Cerdas');
+  assert.equal(updatedSession.overrides?.['2026-12-24']?.institutionName, 'Les Cerdas');
+  assert.equal(updatedSession.extraDates?.[0]?.institutionName, 'Les Cerdas');
+  // Unrelated session untouched
+  assert.equal(okRes.sessions.find((s) => s.id === 's-mandiri')?.institutionName, 'Mandiri');
+});
+
+test('deleteInstitutionWithStrategy handles empty delete, reassign existing/new, invalid reassign, and delete-all', () => {
+  const institutions = [
+    { key: 'kosong', name: 'Kosong', colorPresetId: 'palette-orange' as const },
+    { key: 'asshofi', name: 'Asshofi', colorPresetId: 'palette-light-blue' as const },
+    { key: 'mandiri', name: 'Mandiri', colorPresetId: 'palette-green' as const },
+  ];
+  const sessions: CalendarSession[] = [
+    makeCalendarSession({
+      id: 's1',
+      studentName: 'Hanan',
+      institutionName: 'Asshofi',
+      overrides: {
+        '2026-12-24': { institutionName: 'Asshofi', startTime: '20:00' },
+      },
+      extraDates: [
+        {
+          date: '2026-12-29',
+          startTime: '18:00',
+          endTime: '19:30',
+          durationMinutes: 90,
+          institutionName: 'Asshofi',
+          kind: 'extra',
+        },
+      ],
+    }),
+    makeCalendarSession({ id: 's2', studentName: 'Raka', institutionName: 'Mandiri' }),
+  ];
+
+  // Empty delete succeeds for 0-session institution
+  const emptyDel = deleteInstitutionWithStrategy('kosong', { mode: 'empty' }, institutions, sessions);
+  assert.equal(emptyDel.ok, true);
+  assert.equal(emptyDel.affectedCount, 0);
+  assert.equal(emptyDel.institutions.some((i) => i.key === 'kosong'), false);
+
+  // Empty delete rejects institution with sessions
+  const emptyDelFail = deleteInstitutionWithStrategy('asshofi', { mode: 'empty' }, institutions, sessions);
+  assert.equal(emptyDelFail.ok, false);
+
+  // Reassign rejects empty or self target
+  assert.equal(
+    deleteInstitutionWithStrategy('asshofi', { mode: 'reassign', targetName: '  ' }, institutions, sessions).ok,
+    false,
+  );
+  assert.equal(
+    deleteInstitutionWithStrategy('asshofi', { mode: 'reassign', targetName: 'asshofi' }, institutions, sessions).ok,
+    false,
+  );
+
+  // Reassign to existing institution (preserving existing name casing)
+  const reassignExisting = deleteInstitutionWithStrategy(
+    'asshofi',
+    { mode: 'reassign', targetName: 'mandiri' },
+    institutions,
+    sessions,
+  );
+  assert.equal(reassignExisting.ok, true);
+  assert.equal(reassignExisting.affectedCount, 1);
+  assert.equal(reassignExisting.targetName, 'Mandiri');
+  assert.equal(reassignExisting.institutions.some((i) => i.key === 'asshofi'), false);
+  const movedS1 = reassignExisting.sessions.find((s) => s.id === 's1')!;
+  assert.equal(movedS1.institutionName, 'Mandiri');
+  assert.equal(movedS1.overrides?.['2026-12-24']?.institutionName, 'Mandiri');
+  assert.equal(movedS1.extraDates?.[0]?.institutionName, 'Mandiri');
+
+  // Reassign to a brand-new institution name auto-creates its profile
+  const reassignNew = deleteInstitutionWithStrategy(
+    'asshofi',
+    { mode: 'reassign', targetName: 'Privat Baru' },
+    institutions,
+    sessions,
+  );
+  assert.equal(reassignNew.ok, true);
+  assert.equal(reassignNew.institutions.some((i) => i.key === 'asshofi'), false);
+  assert.equal(reassignNew.institutions.some((i) => i.key === 'privat baru' && i.name === 'Privat Baru'), true);
+  assert.equal(reassignNew.sessions.find((s) => s.id === 's1')?.institutionName, 'Privat Baru');
+
+  // Delete-all removes institution and all linked sessions
+  const deleteAll = deleteInstitutionWithStrategy('asshofi', { mode: 'delete-all' }, institutions, sessions);
+  assert.equal(deleteAll.ok, true);
+  assert.equal(deleteAll.affectedCount, 1);
+  assert.equal(deleteAll.institutions.some((i) => i.key === 'asshofi'), false);
+  assert.deepEqual(
+    deleteAll.sessions.map((s) => s.id),
+    ['s2'],
   );
 });
 

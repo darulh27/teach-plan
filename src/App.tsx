@@ -17,6 +17,9 @@ import {
   calculateDurationMinutes,
   cancelSingleOccurrence,
   checkOccurrenceDateConflict,
+  DeleteInstitutionStrategy,
+  deleteInstitutionWithStrategy,
+  editInstitutionAndSyncSessions,
   excludeSingleOccurrence,
   findCalendarConflict,
   formatDisplayDate,
@@ -375,6 +378,39 @@ export default function App() {
     });
   }, []);
 
+  const handleEditInstitution = useCallback(
+    (originalKey: string, updated: InstitutionProfile): { ok: boolean; error?: string } => {
+      const result = editInstitutionAndSyncSessions(originalKey, updated, institutions, sessions);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      setInstitutions(result.institutions);
+      setSessions(result.sessions);
+      return { ok: true };
+    },
+    [institutions, sessions],
+  );
+
+  const handleDeleteInstitution = useCallback(
+    (
+      targetKey: string,
+      strategy: DeleteInstitutionStrategy,
+    ): { ok: boolean; error?: string; affectedCount?: number; targetName?: string } => {
+      const result = deleteInstitutionWithStrategy(targetKey, strategy, institutions, sessions);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      setInstitutions(result.institutions);
+      setSessions(result.sessions);
+      return {
+        ok: true,
+        affectedCount: result.affectedCount,
+        targetName: result.targetName,
+      };
+    },
+    [institutions, sessions],
+  );
+
   return (
     <div className="min-h-screen bg-transparent text-[#233044] print:min-h-0 print:bg-white">
       <Navbar
@@ -441,6 +477,8 @@ export default function App() {
             sessions={sessions}
             onUpdateInstitution={handleUpdateInstitution}
             onAddInstitution={handleAddInstitution}
+            onEditInstitution={handleEditInstitution}
+            onDeleteInstitution={handleDeleteInstitution}
           />
         )}
       </main>
